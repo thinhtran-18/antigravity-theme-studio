@@ -1086,7 +1086,7 @@
       }
     ` : '';
 
-    const useUnifiedGlass = Boolean(st.wpEnabled && wpUrl && mainTheme.unifiedGlass);
+    const useUnifiedGlass = Boolean(st.wpEnabled && !isLiveActive && wpUrl && mainTheme.unifiedGlass);
     if (useUnifiedGlass && typeof syncShellMetrics === 'function') {
       syncShellMetrics();
     }
@@ -1095,10 +1095,10 @@
     } else {
       syncEnhancedWallpaper('', st.wpRes, st.wpSharp);
     }
-    if (useUnifiedGlass && !isLiveActive) {
+    if (useUnifiedGlass) {
       const effectiveBlur = Number.isFinite(st.glassBlur) ? `${st.glassBlur}px` : (mainTheme.headerBlur || '3px');
       syncPrebakedGlass(wpUrl, overlayRgb, overlayAlpha, mainTheme.headerBg || '', effectiveBlur);
-    } else if (!isLiveActive) {
+    } else {
       syncPrebakedGlass(null);
     }
 
@@ -1203,11 +1203,11 @@
       .agy-shell {
         position: relative !important;
       }
-      .agy-shell > div:first-of-type {
+      .agy-shell > div:first-of-type:not(#agy-live-bg-root) {
         position: relative !important;
         z-index: 4 !important;
       }
-      .agy-shell > div:not(:first-of-type):not(#agy-wp-blink-root) {
+      .agy-shell > div:not(:first-of-type):not(#agy-wp-blink-root):not(#agy-live-bg-root) {
         position: relative !important;
         z-index: 3 !important;
       }
@@ -1642,6 +1642,25 @@
         position: relative;
         z-index: 1;
       }
+      ${isLiveActive ? `
+      .agy-shell::before {
+        display: none !important;
+        background-image: none !important;
+      }
+      .agy-shell [data-testid="sidebar-split"] > :first-child {
+        background: rgba(${overlayRgb}, 0.40) !important;
+        background-image: none !important;
+        border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+      }
+      .agy-shell [class*="@container/titlebar"] {
+        background: rgba(${overlayRgb}, 0.36) !important;
+        background-image: none !important;
+      }
+      .agy-shell [data-testid="agent-response"] > div,
+      .agy-shell .agy-chat-frame {
+        background-color: rgba(${overlayRgb}, 0.62) !important;
+      }
+      ` : ''}
       #agy-stat-popover {
         position: fixed;
         z-index: 2147483000;
@@ -3435,25 +3454,6 @@
           const vh = vid.videoHeight || 1080;
           const qLabel = effQuality === 'eco' ? '540p·24fps' : effQuality === 'balanced' ? '720p·30fps' : effQuality === 'high' ? '1080p·60fps' : 'Gốc·60fps';
           updateLiveDimsBadge(`${vw} × ${vh} · ${qLabel}`);
-          // Bake 1 frame into pre-baked L-glass so sidebar/header glass matches the live video with zero live blur
-          try {
-            const snap = document.createElement('canvas');
-            const scale = Math.min(1, 960 / Math.max(vw, vh));
-            snap.width = Math.max(1, Math.round(vw * scale));
-            snap.height = Math.max(1, Math.round(vh * scale));
-            const sctx = snap.getContext('2d');
-            if (sctx) {
-              sctx.drawImage(vid, 0, 0, snap.width, snap.height);
-              const dataUrl = snap.toDataURL('image/jpeg', 0.8);
-              const curSt = getState();
-              const mt = THEMES[curSt.themeName] || THEMES[DEFAULT_THEME_KEY];
-              const ovRgb = mt.overlayRgb || '10, 7, 6';
-              const ovAlpha = mt.clearBackdrop
-                ? Math.min(0.92, Math.max(0.0, ((curSt.dimming - 10) / 82) * 0.85))
-                : Math.min(0.92, Math.max(0.12, (curSt.dimming / 100) * 0.78));
-              syncPrebakedGlass(dataUrl, ovRgb, ovAlpha, mt.sidebarBg || 'rgba(18, 12, 11, 0.72)', curSt.glassBlur + 'px');
-            }
-          } catch (_) {}
 
           if (useCanvas && canvas && ctx) {
             const targetH = effQuality === 'eco' ? 540 : 720;
