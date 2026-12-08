@@ -31,28 +31,40 @@ const DEFAULT_CONFIG = {};
 const MEDIA_MIME = {
     '.mp4': 'video/mp4',
     '.webm': 'video/webm',
-    '.mov': 'video/quicktime',
+    '.mov': 'video/mp4',
     '.m4v': 'video/mp4',
+    '.mkv': 'video/x-matroska',
+    '.ogv': 'video/ogg',
     '.gif': 'image/gif',
     '.webp': 'image/webp',
+    '.apng': 'image/apng',
     '.png': 'image/png',
     '.jpg': 'image/jpeg',
     '.jpeg': 'image/jpeg',
 };
-const MAX_MEDIA_BYTES = 300 * 1024 * 1024;
+const MAX_MEDIA_BYTES = 500 * 1024 * 1024;
 let mediaServer = null;
 let mediaPort = 0;
 
 function sanitizeMediaName(rawName) {
-    const base = path.basename(String(rawName || '')).replace(/[^a-zA-Z0-9._-]/g, '_');
-    const ext = path.extname(base).toLowerCase();
-    if (!base || !MEDIA_MIME[ext]) return '';
-    return base.slice(0, 140);
+    const rawBase = path.basename(String(rawName || ''));
+    const ext = path.extname(rawBase).toLowerCase();
+    if (!MEDIA_MIME[ext]) return '';
+    const stemRaw = rawBase.slice(0, rawBase.length - ext.length);
+    const stem = stemRaw
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'D')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-zA-Z0-9._-]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 120);
+    return (stem || `live_${Date.now()}`) + ext;
 }
 
 function getMediaType(fileName) {
     const ext = path.extname(String(fileName || '')).toLowerCase();
-    return ['.mp4', '.webm', '.mov', '.m4v'].includes(ext) ? 'video' : 'image';
+    return ['.mp4', '.webm', '.mov', '.m4v', '.mkv', '.ogv'].includes(ext) ? 'video' : 'image';
 }
 
 function resolveMediaPath(safeName) {
@@ -123,43 +135,53 @@ function startMediaServer() {
                     if (!fs.existsSync(USER_MEDIA_DIR)) fs.mkdirSync(USER_MEDIA_DIR, { recursive: true });
                 } catch (_) {}
                 const outPath = path.join(USER_MEDIA_DIR, safeName);
-                const tmpPath = outPath + '.uploading';
+                const tmpPath = outPath + '.' + Date.now() + '.uploading';
                 const ws = fs.createWriteStream(tmpPath);
                 let total = 0;
                 let aborted = false;
+
+                const cleanupTmp = () => {
+                    try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch (_) {}
+                };
 
                 req.on('data', (chunk) => {
                     if (aborted) return;
                     total += chunk.length;
                     if (total > MAX_MEDIA_BYTES) {
                         aborted = true;
+                        req.unpipe(ws);
                         ws.destroy();
-                        try { fs.unlinkSync(tmpPath); } catch (_) {}
+                        cleanupTmp();
                         res.writeHead(413, { ...corsHeaders, 'Content-Type': 'application/json' });
-                        res.end(JSON.stringify({ ok: false, error: 'File exceeds 300MB limit' }));
+                        res.end(JSON.stringify({ ok: false, error: 'File vượt quá giới hạn 500MB' }));
                         req.destroy();
-                        return;
                     }
-                    ws.write(chunk);
                 });
-                req.on('end', () => {
+                ws.on('finish', () => {
                     if (aborted) return;
-                    ws.end(() => {
-                        try {
-                            fs.renameSync(tmpPath, outPath);
-                            res.writeHead(200, { ...corsHeaders, 'Content-Type': 'application/json' });
-                            res.end(JSON.stringify({ ok: true, name: safeName, type: getMediaType(safeName), size: total }));
-                        } catch (err) {
-                            res.writeHead(500, { ...corsHeaders, 'Content-Type': 'application/json' });
-                            res.end(JSON.stringify({ ok: false, error: err.message }));
-                        }
-                    });
+                    try {
+                        fs.renameSync(tmpPath, outPath);
+                        res.writeHead(200, { ...corsHeaders, 'Content-Type': 'application/json' });
+                        res.end(JSON.stringify({ ok: true, name: safeName, type: getMediaType(safeName), size: total, ts: Date.now() }));
+                    } catch (err) {
+                        cleanupTmp();
+                        res.writeHead(500, { ...corsHeaders, 'Content-Type': 'application/json' });
+                        res.end(JSON.stringify({ ok: false, error: err.message }));
+                    }
+                });
+                ws.on('error', (err) => {
+                    if (aborted) return;
+                    aborted = true;
+                    cleanupTmp();
+                    res.writeHead(500, { ...corsHeaders, 'Content-Type': 'application/json' });
+                    res.end(JSON.stringify({ ok: false, error: err.message }));
                 });
                 req.on('error', () => {
                     aborted = true;
                     ws.destroy();
-                    try { fs.unlinkSync(tmpPath); } catch (_) {}
+                    cleanupTmp();
                 });
+                req.pipe(ws);
                 return;
             }
 

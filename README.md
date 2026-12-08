@@ -30,10 +30,10 @@ Hiển thị ngang gọn gàng ngay bên phải nút chọn model:
 ### 2. Hình nền động (Video / GIF Live Wallpaper) & Chọn chất lượng
 Hỗ trợ cài bất kỳ video động (`.mp4`, `.webm`, `.mov`) hoặc ảnh động (`.gif`, `.webp`) làm nền trực tiếp trong **Custom Theme Studio**:
 
-- **Tải lên & quản lý thư viện ngay trong UI:** Bấm **Tải Video / GIF** trong Custom Theme Studio (lưu cục bộ tại `user_media/`, hỗ trợ tối đa 300MB, stream bằng HTTP `Range` siêu nhẹ, tự giữ sau mỗi lần khởi động lại Antigravity). Có menu chọn nhanh nhiều video đã lưu, nút **Phát / Tạm dừng**, **Xóa file**, và **Tắt nền động**.
-- **5 mức chất lượng video theo màn hình:**
+- **Import & quản lý thư viện ngay trong UI:** Bấm **+ Import Video / GIF** hoặc **kéo thả trực tiếp** file `.mp4`, `.webm`, `.mov`, `.mkv`, `.gif`, `.webp` vào khung Custom Theme Studio (lưu cục bộ tại `user_media/`, hỗ trợ tối đa 500MB, tự chuẩn hóa tên file tiếng Việt/ký tự đặc biệt, stream bằng HTTP `Range` siêu nhẹ, tự nhớ sau khi khởi động lại Antigravity).
+- **6 mức chất lượng video theo màn hình:**
   - `Tự động theo màn hình` — tự chọn mức tối ưu theo độ phân giải & DPI màn hình.
-  - `Gốc / 4K (60fps)` & `Full HD 1080p (60fps)` — giải mã phần cứng GPU gốc sắc nét.
+  - `Gốc / 4K (60fps)`, `2K QHD 1440p (60fps)` & `Full HD 1080p (60fps)` — giải mã phần cứng GPU mượt mà, tự downscale khi video nguồn lớn hơn mức chọn.
   - `Cân bằng HD 720p (30fps)` & `Tiết kiệm 540p (24fps)` — giảm tải GPU & tiết kiệm pin cho laptop.
 - **Tự động tối ưu:** Tự tạm dừng khi ẩn/thu nhỏ cửa sổ (0% GPU nền), tự trích 1 khung hình làm kính mờ dựng trước (Zero Live Blur), giữ nguyên lỗ cắt Split Browser và thanh chỉnh độ tối `Dim`.
 - **Nguồn hình nền động gợi ý:** Bạn có thể tải miễn phí hàng nghìn video 4K / 1080p đẹp tại **[Motion Backgrounds (motionbgs.com)](https://motionbgs.com/)** rồi nạp trực tiếp vào Custom Theme Studio.

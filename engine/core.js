@@ -35,6 +35,7 @@
   const VIDEO_QUALITY_OPTIONS = {
     'auto': 'Tự động theo màn hình',
     'ultra': 'Gốc / 4K (60fps)',
+    'qhd': '2K QHD 1440p (60fps)',
     'high': 'Full HD 1080p (60fps)',
     'balanced': 'Cân bằng HD 720p (30fps)',
     'eco': 'Tiết kiệm 540p (24fps)'
@@ -1972,14 +1973,17 @@
               <div style="font-size: 12px; color: ${mMuted};">Hỗ trợ .mp4, .webm, .gif, .webp (tự tạm dừng khi ẩn cửa sổ) — gợi ý kho nền động miễn phí tại <strong style="color: ${mLabel};">motionbgs.com</strong>.</div>
             </div>
             <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-              <label style="padding: 5px 10px; border-radius: 8px; background: ${mainTheme.glow}; border: 1px solid ${mainTheme.borderColor}; color: ${mainTheme.primary}; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap;">
-                Tải Video / GIF
-                <input id="agy-live-upload" type="file" accept="video/mp4,video/webm,video/quicktime,image/gif,image/webp" style="display: none;" />
+              <label style="padding: 5px 12px; border-radius: 8px; background: ${mainTheme.glow}; border: 1px solid ${mainTheme.borderColor}; color: ${mainTheme.primary}; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;">
+                + Import Video / GIF
+                <input id="agy-live-upload" type="file" accept="video/*,.mp4,.webm,.mov,.m4v,.mkv,.ogv,.gif,.webp,.apng" style="display: none;" />
               </label>
               <button id="agy-live-clear-btn" type="button" style="padding: 5px 10px; border-radius: 8px; background: ${mBtnBg}; border: 1px solid ${mBorder}; color: ${mLabel}; font-size: 12px; cursor: pointer; white-space: nowrap;">
                 Tắt nền động
               </button>
             </div>
+          </div>
+          <div id="agy-live-dropzone" style="border: 1.2px dashed ${mainTheme.borderColor}; border-radius: 9px; padding: 9px 12px; text-align: center; font-size: 11.5px; color: ${mMuted}; background: ${mInputBg}; cursor: pointer; transition: border-color 0.15s ease, background-color 0.15s ease;">
+            Kéo thả file Video (.mp4, .webm, .mov, .mkv) hoặc Ảnh động (.gif, .webp) vào đây — hoặc bấm <strong>+ Import Video / GIF</strong> (tối đa 500MB)
           </div>
           <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid ${mDivider};">
             <label style="display: flex; align-items: center; gap: 7px; font-size: 12px; color: ${mLabel};">
@@ -2461,31 +2465,59 @@
     };
     refreshLiveMediaList();
 
+    const handleLiveImportFile = async (file) => {
+      if (!file) return;
+      const base = window.__AGY_MEDIA_BASE__;
+      if (!base) {
+        setLiveMsg('Media server chưa sẵn sàng — hãy khởi động lại theme daemon.');
+        return;
+      }
+      setLiveMsg(`Đang import ${file.name} (${(file.size / 1048576).toFixed(1)} MB)...`);
+      try {
+        const resp = await fetch(`${base}/upload?name=${encodeURIComponent(file.name)}`, {
+          method: 'POST',
+          body: file
+        });
+        const data = await resp.json();
+        if (!data || !data.ok) throw new Error((data && data.error) || 'Import thất bại');
+        window.__AGY_LIVE_MEDIA_VER__ = String(data.ts || Date.now());
+        window.__AGY_LIVE_MEDIA_KEY__ = '';
+        applyTheme({ bgMode: 'live', liveMediaFile: data.name, liveMediaType: data.type, liveMediaPlaying: true, wpEnabled: true });
+        if (livePlayToggle) livePlayToggle.checked = true;
+        setLiveMsg(`Đã import & áp dụng ngay: ${data.name} ✓`);
+        refreshLiveMediaList();
+      } catch (err) {
+        setLiveMsg('Lỗi import: ' + err.message);
+      }
+    };
+
     if (liveUpload) {
       liveUpload.addEventListener('change', async (e) => {
         const file = e.target.files && e.target.files[0];
-        if (!file) return;
-        const base = window.__AGY_MEDIA_BASE__;
-        if (!base) {
-          setLiveMsg('Media server chưa sẵn sàng — hãy khởi động lại theme daemon.');
-          return;
-        }
-        setLiveMsg(`Đang tải lên ${file.name} (${(file.size / 1048576).toFixed(1)} MB)...`);
-        try {
-          const resp = await fetch(`${base}/upload?name=${encodeURIComponent(file.name)}`, {
-            method: 'POST',
-            body: file
-          });
-          const data = await resp.json();
-          if (!data || !data.ok) throw new Error((data && data.error) || 'Upload thất bại');
-          applyTheme({ bgMode: 'live', liveMediaFile: data.name, liveMediaType: data.type, liveMediaPlaying: true, wpEnabled: true });
-          if (livePlayToggle) livePlayToggle.checked = true;
-          setLiveMsg(`Đã áp dụng hình nền động: ${data.name} ✓`);
-          refreshLiveMediaList();
-        } catch (err) {
-          setLiveMsg('Lỗi tải lên: ' + err.message);
-        }
+        await handleLiveImportFile(file);
         e.target.value = '';
+      });
+    }
+    const liveDropzone = container.querySelector('#agy-live-dropzone');
+    if (liveDropzone) {
+      liveDropzone.addEventListener('click', () => {
+        if (liveUpload) liveUpload.click();
+      });
+      liveDropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        liveDropzone.style.borderColor = mainTheme.primary;
+        liveDropzone.style.background = mainTheme.glow;
+      });
+      liveDropzone.addEventListener('dragleave', () => {
+        liveDropzone.style.borderColor = mainTheme.borderColor;
+        liveDropzone.style.background = mInputBg;
+      });
+      liveDropzone.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        liveDropzone.style.borderColor = mainTheme.borderColor;
+        liveDropzone.style.background = mInputBg;
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        await handleLiveImportFile(file);
       });
     }
     if (liveSelect) {
@@ -3386,7 +3418,8 @@
   function resolveEffectiveVideoQuality(q) {
     if (q && q !== 'auto') return q;
     const maxDim = Math.max(window.screen.width || 1920, window.screen.height || 1080) * (window.devicePixelRatio || 1);
-    if (maxDim >= 2400) return 'ultra';
+    if (maxDim >= 3600) return 'ultra';
+    if (maxDim >= 2400) return 'qhd';
     if (maxDim >= 1800) return 'high';
     return 'balanced';
   }
@@ -3407,9 +3440,10 @@
       return;
     }
 
-    const mType = st.liveMediaType || (/\.(mp4|webm|mov|m4v)$/i.test(st.liveMediaFile) ? 'video' : 'image');
+    const mType = st.liveMediaType || (/\.(mp4|webm|mov|m4v|mkv|ogv)$/i.test(st.liveMediaFile) ? 'video' : 'image');
     const effQuality = mType === 'video' ? resolveEffectiveVideoQuality(st.videoQuality) : 'image';
-    const mediaUrl = `${base}/media/${encodeURIComponent(st.liveMediaFile)}`;
+    const ver = window.__AGY_LIVE_MEDIA_VER__ ? `?v=${encodeURIComponent(window.__AGY_LIVE_MEDIA_VER__)}` : '';
+    const mediaUrl = `${base}/media/${encodeURIComponent(st.liveMediaFile)}${ver}`;
     const renderKey = `${mediaUrl}|${mType}|${effQuality}`;
 
     let root = document.getElementById('agy-live-bg-root');
@@ -3420,7 +3454,6 @@
       window.__AGY_LIVE_MEDIA_KEY__ = renderKey;
 
       if (mType === 'video') {
-        const useCanvas = (effQuality === 'balanced' || effQuality === 'eco');
         const vid = document.createElement('video');
         vid.id = 'agy-live-bg-video';
         vid.src = mediaUrl;
@@ -3430,37 +3463,43 @@
         vid.autoplay = st.liveMediaPlaying;
         vid.preload = 'auto';
         vid.crossOrigin = 'anonymous';
-        if (useCanvas) {
-          vid.style.cssText = 'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;';
-        }
         root.appendChild(vid);
-
-        let canvas = null;
-        let ctx = null;
-        if (useCanvas) {
-          canvas = document.createElement('canvas');
-          canvas.id = 'agy-live-bg-canvas';
-          root.appendChild(canvas);
-          ctx = canvas.getContext('2d', { alpha: false });
-        }
 
         const scrim = document.createElement('div');
         scrim.id = 'agy-live-bg-scrim';
         root.appendChild(scrim);
         shell.prepend(root);
 
+        vid.addEventListener('error', () => {
+          updateLiveDimsBadge('Lỗi codec (ưu tiên H.264 MP4 / WebM)');
+          const msgEl = document.getElementById('agy-live-status-msg');
+          if (msgEl) {
+            msgEl.textContent = 'Không phát được video này (có thể là codec HEVC/H.265 chưa hỗ trợ). Hãy dùng MP4 (H.264) hoặc WebM.';
+            msgEl.style.display = 'block';
+          }
+        });
+
         vid.addEventListener('loadeddata', () => {
           const vw = vid.videoWidth || 1920;
           const vh = vid.videoHeight || 1080;
-          const qLabel = effQuality === 'eco' ? '540p·24fps' : effQuality === 'balanced' ? '720p·30fps' : effQuality === 'high' ? '1080p·60fps' : 'Gốc·60fps';
-          updateLiveDimsBadge(`${vw} × ${vh} · ${qLabel}`);
+          const targetMap = { eco: 540, balanced: 720, high: 1080, qhd: 1440, ultra: 0 };
+          const fpsMap = { eco: 24, balanced: 30, high: 60, qhd: 60, ultra: 60 };
+          const labelMap = { eco: '540p·24fps', balanced: '720p·30fps', high: '1080p·60fps', qhd: '2K·60fps', ultra: 'Gốc/4K·60fps' };
+          const targetH = targetMap[effQuality] || 0;
+          const targetFps = fpsMap[effQuality] || 60;
+          updateLiveDimsBadge(`${vw} × ${vh} · ${labelMap[effQuality] || '60fps'}`);
 
-          if (useCanvas && canvas && ctx) {
-            const targetH = effQuality === 'eco' ? 540 : 720;
-            const scale = Math.min(1, targetH / vh);
+          const needsCanvas = (effQuality === 'eco' || effQuality === 'balanced' || (targetH > 0 && vh > targetH));
+          if (needsCanvas) {
+            vid.style.cssText = 'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;';
+            const canvas = document.createElement('canvas');
+            canvas.id = 'agy-live-bg-canvas';
+            root.insertBefore(canvas, scrim);
+            const ctx = canvas.getContext('2d', { alpha: false });
+            const scale = targetH > 0 ? Math.min(1, targetH / vh) : 1;
             canvas.width = Math.max(1, Math.round(vw * scale));
             canvas.height = Math.max(1, Math.round(vh * scale));
-            const minFrameMs = effQuality === 'eco' ? (1000 / 24) : (1000 / 30);
+            const minFrameMs = 1000 / targetFps;
             let lastDraw = 0;
             const drawLoop = (now) => {
               if (!document.getElementById('agy-live-bg-root')) return;
