@@ -4,7 +4,14 @@ Bộ công cụ tùy biến giao diện kính mờ (glassmorphism) 120fps và ti
 
 Được đóng gói sẵn dưới dạng daemon CDP đa nền tảng (không cần `npm install`, không chỉnh sửa file nhị phân của Antigravity) kiêm **AI Agent Skill** (`SKILL.md`).
 
+![Demo hình nền động Antigravity Theme Studio](docs/demo_live.webp)
+
+<details>
+<summary>Xem thêm ảnh giao diện chế độ Ảnh tĩnh (Celestial Violet Gold)</summary>
+
 ![Giao diện Antigravity Theme Studio](docs/preview.png)
+
+</details>
 
 ---
 
