@@ -1,82 +1,82 @@
 # Antigravity Theme Studio
 
-Custom glassmorphic theme engine & live UI enhancer for **Google Antigravity** — featuring 120fps zero-live-blur themes, animated wallpaper blink & chibi overlays, live **Gemini 5h / Weekly Quota `%` + reset countdowns**, and a real-time **Session Context Window** meter right inside the composer bar.
+Bộ công cụ tùy biến giao diện kính mờ (glassmorphism) 120fps và tiện ích hiển thị trực tiếp cho **Google Antigravity** — tích hợp sẵn **3 theme preset**, hiệu ứng chớp mắt & Chibi, thanh theo dõi **Quota Gemini 5h / Tuần (`%` + đếm ngược reset)** và **Context Window theo phiên** ngay cạnh nút chọn model.
 
-Packaged as both a standalone cross-platform CDP daemon (zero `npm install`, zero binary patching) and a drop-in **Antigravity AI Agent Skill** (`SKILL.md`).
+Được đóng gói sẵn dưới dạng daemon CDP đa nền tảng (không cần `npm install`, không chỉnh sửa file nhị phân của Antigravity) kiêm **AI Agent Skill** (`SKILL.md`).
 
-![Antigravity Theme Studio Preview](docs/preview.png)
-
----
-
-## Key Features
-
-### 1. Live Composer Status Bar (Quota & Context Window)
-Rendered horizontally right beside the model selector in the composer footer:
-
-- **Gemini 5h Quota (`5h 97% [bar] 1h41m`):**
-  - Reads live `remainingFraction` & `resetTime` directly from Antigravity's in-page React state.
-  - Displays `% left`, color-coded mini progress bar (green / amber / red), and real-time reset countdown.
-  - Automatically hides when a non-Gemini model (e.g., Claude) is selected.
-- **Gemini Weekly Quota (`Wk 60% [bar] 4d10h`):**
-  - Passively syncs exact `Weekly Limit Remaining` `%` & reset countdown from **Settings → Models** (or the Usage popover) and persists it in `theme_config.json`.
-  - Automatically hides for Claude/non-Gemini models.
-- **Session Context Window (`Ctx 204k/1M [bar]`):**
-  - Reads exact `input_tokens + cache_read_tokens + output_tokens` for the active conversation from local `transcript.jsonl` (mtime-cached, `<1ms`).
-  - Color-shifts at `>= 60%` (amber) and `>= 85%` (red, with `/compact` reminder).
-- **Detail Popover & Toggles:**
-  - Click any pill to view full token breakdown (`Input · Cache · Output · turns`), reset countdowns, 1-click **Đồng bộ Models**, and quick jump to **Custom Theme Studio**.
-  - Toggle each of the 3 pills individually (`Quota 5h`, `Quota Week`, `Context Window`) or all at once inside **Custom Theme Studio**.
-
-### 2. Custom Theme Studio (120fps Zero Live Blur)
-- **Zero Live Blur Architecture:** Uses pre-baked offscreen canvas frosted glass (`syncPrebakedGlass`) instead of CSS `backdrop-filter: blur(...)`, keeping Electron scrolling smooth at 60–120fps.
-- **Wallpaper Resolution & Sharpening:** Offscreen high-quality resampler + Unsharp Mask sharpener (720p, 1080p, 2K, 4K, Original) with live dimension badge.
-- **3 Built-in Theme Presets:**
-  - `Celestial Violet Gold` — 2K artwork with optional **natural eye-blink animation** overlay and violet-gold SVG flourishes.
-  - `WLOP Cosmic` — 2K starlight wallpaper with cosmic SVG ornaments.
-  - `Midnight Obsidian` — Ultra-light pure-CSS gradient preset (no wallpaper image).
-- **Split-Browser Safe:** Automatically cuts an `evenodd` `clip-path` hole around Antigravity's embedded split browser (`data-has-browser-hole`) so web pages stay sharp and untinted.
-- **Chat Avatars & Chibi Animations:** Custom User & AI Agent circular/rounded avatars (auto-compressed WebP, adjustable size & corner radius) plus animated Chibi badges (`chat` & `working` modes with independent scale sliders).
-- **Mix & Match Bubbles & Composer Frames:** Pick User Chat Bubble styles independently from the active wallpaper, plus 4 composer frame styles (`Synced Ornament`, `Amber Gold Double Border`, `Translucent Crystal Glass`, `Minimal Clean`).
-- **Config Export / Import JSON & Reset:** Share or back up your entire setup as JSON.
+![Giao diện Antigravity Theme Studio](docs/preview.png)
 
 ---
 
-## Prerequisites
+## Tính năng nổi bật
 
-- **Google Antigravity** running with CDP debugging enabled (`--remote-debugging-port=0` → `DevToolsActivePort`).
-- **Node.js >= 22** (uses built-in `globalThis.WebSocket`, no `npm install` required).
-- **Python 3.9+** (`Pillow` optional, recommended for auto-compressing >2K custom wallpapers to WebP).
+### 1. Thanh trạng thái ô nhập lệnh (Quota & Context Window)
+Hiển thị ngang gọn gàng ngay bên phải nút chọn model:
+
+- **Quota 5h Gemini (`5h 90% [thanh màu] 1h15m`):**
+  - Đọc trực tiếp `%` còn lại và thời gian reset từ trạng thái React của Antigravity theo thời gian thực.
+  - Có thanh tiến trình đổi màu theo mức còn lại (xanh / vàng / đỏ) và bộ đếm ngược reset ngay bên phải.
+  - Tự động ẩn khi bạn chuyển sang model Claude hoặc model không phải Gemini.
+- **Quota Tuần Gemini (`Wk 60% [thanh màu] 4d10h`):**
+  - Tự đồng bộ `%` còn lại và thời gian reset từ mục **Settings → Models** (hoặc bảng Usage) rồi lưu bền vào `theme_config.json`.
+  - Tự động ẩn với các model không phải Gemini.
+- **Cửa sổ ngữ cảnh theo phiên (`Ctx 218k/1M [thanh màu]`):**
+  - Đọc chính xác tổng token (`input + cache_read + output`) của phiên hội thoại đang mở từ `transcript.jsonl` cục bộ (cache theo `mtime`, `<1ms`).
+  - Tự chuyển màu vàng khi `>= 60%` và đỏ khi `>= 85%` (kèm nhắc chạy `/compact`).
+- **Bảng chi tiết & Nút bật/tắt riêng:**
+  - Bấm vào bất kỳ ô nào để mở bảng chi tiết (Input / Cache / Output, số lượt, đếm ngược reset, nút **Đồng bộ Models** 1 chạm và nút mở nhanh **Custom Theme Studio**).
+  - Bật/tắt độc lập từng ô (`Quota 5h`, `Quota Week`, `Context Window`) hoặc **Bật/Tắt tất cả** trong **Custom Theme Studio**.
+
+### 2. Custom Theme Studio (Zero Live Blur — 120fps)
+- **Kiến trúc Zero Live Blur:** Sử dụng kính mờ dựng trước bằng offscreen canvas (`syncPrebakedGlass`) thay vì CSS `backdrop-filter: blur(...)`, giúp cuộn trang trong Electron mượt mà 60–120fps không tụt khung hình.
+- **Nâng độ phân giải & làm nét ảnh nền:** Hỗ trợ resample chất lượng cao + Unsharp Mask (720p, 1080p, 2K, 4K, Gốc tối đa) kèm huy hiệu hiển thị kích thước thực.
+- **3 Theme Preset có sẵn:**
+  - `Celestial Violet Gold` — Ảnh nền 2K kèm hiệu ứng **chớp mắt tự nhiên** (0% CPU) và hoa văn SVG tím vàng.
+  - `WLOP Cosmic` — Ảnh nền 2K phong cách ngân hà kèm viền hoa văn SVG.
+  - `Midnight Obsidian` — Theme thuần CSS tối giản siêu nhẹ, không cần ảnh nền.
+- **Tương thích Split Browser:** Tự động khoét vùng hiển thị (`evenodd` `clip-path`) cho cửa sổ trình duyệt tích hợp (`data-has-browser-hole`) để nội dung web luôn sắc nét, không bị ám màu.
+- **Avatar Chat & Hoạt ảnh Chibi:** Tùy chỉnh ảnh đại diện User & AI Agent (tự nén WebP, chỉnh kích thước & bo góc), kết hợp hoạt ảnh Chibi cho khung chat và trạng thái đang làm việc (`Working/Worked`).
+- **Tùy biến bong bóng chat & khung nhập lệnh:** Phối riêng khung tin nhắn User độc lập với ảnh nền, hỗ trợ 4 kiểu khung ô nhập (`Synced Ornament`, `Amber Gold Double Border`, `Translucent Crystal Glass`, `Minimal Clean`).
+- **Xuất / Nhập cấu hình JSON & Reset:** Sao lưu hoặc chia sẻ toàn bộ thiết lập giao diện chỉ bằng 1 đoạn JSON.
 
 ---
 
-## Quick Start
+## Yêu cầu hệ thống
 
-### 1. Clone the Repository
+- **Google Antigravity** đang chạy với cổng debug CDP (`--remote-debugging-port=0` → tạo file `DevToolsActivePort`).
+- **Node.js >= 22** (dùng `globalThis.WebSocket` tích hợp sẵn, không cần `npm install`).
+- **Python 3.9+** (khuyến nghị cài thêm `Pillow` để tự động nén ảnh nền >2K sang WebP).
+
+---
+
+## Hướng dẫn cài đặt nhanh
+
+### 1. Tải mã nguồn
 
 ```bash
 git clone https://github.com/thinhtran-18/antigravity-theme-studio.git
 cd antigravity-theme-studio
 ```
 
-### 2. Build the Runtime Payload
+### 2. Biên dịch gói giao diện (Payload)
 
 ```bash
 python scripts/build_payload.py
 ```
 
-Compiles `themes/themes.json`, `themes/assets/*`, and `engine/core.js` into gitignored `dist/theme_payload.js`.
+Lệnh này gộp `themes/themes.json`, `themes/assets/*` và `engine/core.js` thành file chạy `dist/theme_payload.js` (đã gitignore).
 
-### 3. Install & Run the Background Daemon
+### 3. Cài đặt & chạy Daemon nền
 
-**Windows (1-Click or PowerShell):**
+**Windows (1 chạm hoặc PowerShell):**
 
-Double-click **`agy-theme.bat`** (builds payload if missing, patches `--remote-debugging-port=0` onto Antigravity shortcuts, registers Startup, and starts the hidden daemon), or run:
+Nháy đúp file **`agy-theme.bat`** (tự build payload nếu chưa có, tự gắn `--remote-debugging-port=0` vào shortcut Antigravity, tạo tự khởi động cùng Windows và chạy daemon ẩn), hoặc chạy:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/install-win.ps1
 ```
 
-Pass `-NoStartup` to run only for the current session without adding a Windows Startup shortcut.
+Thêm cờ `-NoStartup` nếu bạn chỉ muốn chạy trong phiên hiện tại mà không tạo shortcut khởi động cùng Windows.
 
 **macOS / Linux (Bash):**
 
@@ -84,80 +84,82 @@ Pass `-NoStartup` to run only for the current session without adding a Windows S
 bash scripts/install-unix.sh
 ```
 
-- **macOS:** installs `~/Library/LaunchAgents/io.antigravity.custom-theme.plist`.
-- **Linux:** installs a `systemd --user` service (or falls back to `nohup`).
-- Use `--foreground`, `stop`, or `status` for manual control.
+- **macOS:** tự tạo `~/Library/LaunchAgents/io.antigravity.custom-theme.plist`.
+- **Linux:** tự tạo service `systemd --user` (hoặc chạy nền qua `nohup`).
+- Hỗ trợ các tham số `--foreground`, `stop`, `status`.
 
-### 4. Sync Weekly Quota Once
+### 4. Đồng bộ Quota Tuần lần đầu
 
-1. The **`5h`** and **`Ctx`** pills populate automatically on attach.
-2. Click **`Wk --%`** → **Đồng bộ Models** (or open **Settings → Models** once) so `Wk` captures your current Gemini `Weekly Limit Remaining` `%` and reset countdown.
+1. Hai ô **`5h`** và **`Ctx`** tự động cập nhật ngay khi daemon gắn vào Antigravity.
+2. Bấm vào ô **`Wk --%`** → chọn **Đồng bộ Models** (hoặc mở **Settings → Models** 1 lần rồi đóng lại) để ô `Wk` tự bắt chính xác `%` giới hạn tuần và thời gian reset.
 
-### 5. Verify Live via CDP
+### 5. Kiểm tra trực tiếp qua CDP
 
 ```bash
 node scripts/verify_cdp.js
 ```
 
-Confirms `themeActive: true`, `hasLiveBlurRule: false`, and active composer/sidebar injection.
+Xác nhận `themeActive: true`, `hasLiveBlurRule: false` và các thành phần giao diện đã hoạt động đúng.
 
-### 6. Uninstall Cleanly
+### 6. Gỡ cài đặt sạch sẽ
 
 ```bash
 node scripts/uninstall.js
 ```
 
-Stops the daemon, removes Startup/LaunchAgent/systemd entries, and immediately restores Antigravity's default UI on open windows.
+Dừng daemon, xóa shortcut/service tự khởi động và khôi phục ngay giao diện mặc định của Antigravity.
 
 ---
 
-## Troubleshooting (After Antigravity Updates)
+## Xử lý sự cố sau khi cập nhật Antigravity
 
-Antigravity v2.33.0+ requires `--remote-debugging-port=0` to expose `DevToolsActivePort`, and auto-updates can reset shortcuts:
+Từ phiên bản **Antigravity v2.33.0+**, ứng dụng cần cờ `--remote-debugging-port=0` để mở `DevToolsActivePort`, và bản tự cập nhật có thể ghi đè shortcut cũ:
 
-- **Windows:** Re-run `powershell -ExecutionPolicy Bypass -File scripts/install-win.ps1`, fully **Quit** Antigravity from the System Tray, and reopen it from the **Start Menu** (re-pin Taskbar icon from Start Menu if pinned).
-- **macOS / Linux:** Launch Antigravity with `--remote-debugging-port=0` (or set `AGY_PORT_FILE=/path/to/DevToolsActivePort`).
-
----
-
-## Use as an Antigravity Agent Skill
-
-Clone or copy this repo into:
-- Global skills: `~/.gemini/config/skills/antigravity-custom-theme/`
-- Or workspace skills: `.agents/skills/antigravity-custom-theme/`
-
-Then ask Antigravity with any wallpaper image and mood (e.g., *"Use `antigravity-custom-theme` to create a dark emerald theme from this image"*).
+- **Windows:** Chạy lại `powershell -ExecutionPolicy Bypass -File scripts/install-win.ps1`, thoát hẳn Antigravity từ **System Tray → Quit**, sau đó mở lại từ **Start Menu** (nếu ghim trên Taskbar thì bỏ ghim cũ và ghim lại từ Start Menu).
+- **macOS / Linux:** Khởi chạy Antigravity kèm cờ `--remote-debugging-port=0` (hoặc truyền biến môi trường `AGY_PORT_FILE=/duong-dan/DevToolsActivePort`).
 
 ---
 
-## Repository Structure
+## Sử dụng như một Agent Skill cho Antigravity
+
+Sao chép hoặc clone repo này vào:
+- Thư mục skill toàn cục: `~/.gemini/config/skills/antigravity-custom-theme/`
+- Hoặc thư mục skill của dự án: `.agents/skills/antigravity-custom-theme/`
+
+Sau đó chỉ cần gửi cho Antigravity một ảnh nền kèm phong cách mong muốn — agent sẽ tự đọc `SKILL.md` + `references/theme-schema.md`, tạo preset mới, biên dịch payload và kiểm tra trực tiếp.
+
+---
+
+## Cấu trúc thư mục
 
 ```text
 antigravity-theme-studio/
-├── SKILL.md                    # Agent skill workflow & rules
-├── README.md                   # Documentation
-├── LICENSE                     # MIT
-├── agy-theme.bat               # Windows 1-click build & launch helper
+├── SKILL.md                    # Định nghĩa workflow Agent Skill
+├── README.md                   # Tài liệu hướng dẫn tiếng Việt
+├── LICENSE                     # Giấy phép MIT
+├── agy-theme.bat               # Bộ khởi chạy 1 chạm cho Windows
+├── docs/
+│   └── preview.png             # Ảnh minh họa giao diện
 ├── daemon/
-│   └── theme_daemon.js         # Cross-platform CDP injector, telemetry & hot-reload daemon
+│   └── theme_daemon.js         # Daemon CDP đa nền tảng, đẩy telemetry & hot-reload
 ├── engine/
-│   └── core.js                 # Zero-Live-Blur UI engine, Composer Status Bar & Theme Studio modal
+│   └── core.js                 # Engine giao diện Zero-Live-Blur, thanh Quota/Context & Theme Studio
 ├── themes/
-│   ├── themes.json             # Built-in presets (Celestial Violet Gold, WLOP Cosmic, Midnight Obsidian)
-│   └── assets/                 # WebP wallpapers, blink masks, chibi sprites, SVG ornaments
+│   ├── themes.json             # 3 preset có sẵn (Celestial Violet Gold, WLOP Cosmic, Midnight Obsidian)
+│   └── assets/                 # Ảnh nền WebP, lớp chớp mắt, Chibi & hoa văn SVG
 ├── references/
-│   └── theme-schema.md         # themes.json schema & contrast guidelines
+│   └── theme-schema.md         # Quy chuẩn schema themes.json & độ tương phản
 └── scripts/
-    ├── build_payload.py        # Compiles themes + engine into dist/theme_payload.js
-    ├── install-win.ps1         # Windows shortcut patcher & hidden daemon installer
-    ├── install-unix.sh         # macOS LaunchAgent / Linux systemd installer
-    ├── verify_cdp.js           # Live CDP diagnostic & Zero-Live-Blur assertion check
-    └── uninstall.js            # Clean cross-platform removal
+    ├── build_payload.py        # Biên dịch themes + engine thành dist/theme_payload.js
+    ├── install-win.ps1         # Bộ cài đặt Windows & vá shortcut CDP
+    ├── install-unix.sh         # Bộ cài đặt macOS LaunchAgent / Linux systemd
+    ├── verify_cdp.js           # Công cụ kiểm tra CDP & xác minh Zero-Live-Blur
+    └── uninstall.js            # Gỡ cài đặt sạch trên mọi nền tảng
 ```
 
 ---
 
-## Credits & License
+## Ghi nhận & Giấy phép
 
-- Built upon the [antigravity-custom-theme-skill](https://github.com/giakiet22102006/antigravity-custom-theme-skill) architecture (MIT).
-- Licensed under **MIT** — see [LICENSE](LICENSE).
+- Phát triển dựa trên nền tảng kiến trúc của [antigravity-custom-theme-skill](https://github.com/giakiet22102006/antigravity-custom-theme-skill) (MIT).
+- Phát hành theo giấy phép **MIT** — xem chi tiết tại [LICENSE](LICENSE).
