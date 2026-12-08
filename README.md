@@ -4,6 +4,8 @@ Custom glassmorphic theme engine & live UI enhancer for **Google Antigravity** â
 
 Packaged as both a standalone cross-platform CDP daemon (zero `npm install`, zero binary patching) and a drop-in **Antigravity AI Agent Skill** (`SKILL.md`).
 
+![Antigravity Theme Studio Preview](docs/preview.png)
+
 ---
 
 ## Key Features
