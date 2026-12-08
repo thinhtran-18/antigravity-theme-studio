@@ -157,7 +157,8 @@ antigravity-theme-studio/
 ├── LICENSE                     # Giấy phép MIT
 ├── agy-theme.bat               # Bộ khởi chạy 1 chạm cho Windows
 ├── docs/
-│   └── preview.png             # Ảnh minh họa giao diện
+│   ├── demo_live.webp          # Video demo chế độ hình nền động (New Conversation)
+│   └── preview.png             # Ảnh minh họa chế độ ảnh tĩnh (Celestial Violet Gold)
 ├── daemon/
 │   └── theme_daemon.js         # Daemon CDP đa nền tảng, đẩy telemetry & hot-reload
 ├── engine/
