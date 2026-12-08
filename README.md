@@ -6,12 +6,9 @@ Bộ công cụ tùy biến giao diện kính mờ (glassmorphism) 120fps và ti
 
 ![Demo hình nền động Antigravity Theme Studio](docs/demo_live.webp)
 
-<details>
-<summary>Xem thêm ảnh giao diện chế độ Ảnh tĩnh (Celestial Violet Gold)</summary>
+**Giao diện chế độ Ảnh tĩnh (Celestial Violet Gold):**
 
 ![Giao diện Antigravity Theme Studio](docs/preview.png)
-
-</details>
 
 ---
 
@@ -49,9 +46,6 @@ Hỗ trợ cài bất kỳ video động (`.mp4`, `.webm`, `.mov`) hoặc ảnh 
 
 Tất cả 17 video (4K & Full HD) được lưu tại **[GitHub Release `wallpapers-v1`](https://github.com/thinhtran-18/antigravity-theme-studio/releases/tag/wallpapers-v1)** để không làm nặng `git clone`. Tải về rồi kéo thả thẳng vào khung **+ Import Video / GIF**:
 
-<details>
-<summary>Mở danh sách 17 video tải trực tiếp (4K / 1080p)</summary>
-
 | Video | Độ phân giải | Dung lượng | Tải về |
 | --- | :---: | :---: | :---: |
 | `3d-digital-globe` | 4K (3840×2160) | 39.4 MB | [Tải MP4](https://github.com/thinhtran-18/antigravity-theme-studio/releases/download/wallpapers-v1/3d-digital-globe.3840x2160.mp4) |
@@ -71,8 +65,6 @@ Tất cả 17 video (4K & Full HD) được lưu tại **[GitHub Release `wallpa
 | `matrix-rain-codes` | 4K (3840×2160) | 50.6 MB | [Tải MP4](https://github.com/thinhtran-18/antigravity-theme-studio/releases/download/wallpapers-v1/matrix-rain-codes.3840x2160.mp4) |
 | `matrix-raining-particles` | 4K (3840×2160) | 8.5 MB | [Tải MP4](https://github.com/thinhtran-18/antigravity-theme-studio/releases/download/wallpapers-v1/matrix-raining-particles.3840x2160.mp4) |
 | `space-science-hud` | 1080p (1920×1080) | 22.1 MB | [Tải MP4](https://github.com/thinhtran-18/antigravity-theme-studio/releases/download/wallpapers-v1/space-science-hud.1920x1080.mp4) |
-
-</details>
 
 ### 3. Custom Theme Studio (Zero Live Blur — 120fps)
 - **Kiến trúc Zero Live Blur:** Sử dụng kính mờ dựng trước bằng offscreen canvas (`syncPrebakedGlass`) thay vì CSS `backdrop-filter: blur(...)`, giúp cuộn trang trong Electron mượt mà 60–120fps không tụt khung hình.
