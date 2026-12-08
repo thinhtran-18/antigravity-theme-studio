@@ -30,6 +30,7 @@
   const STORAGE_LIVE_MEDIA_TYPE = 'agy_live_media_type_v3';
   const STORAGE_VIDEO_QUALITY = 'agy_video_quality_v3';
   const STORAGE_LIVE_PLAYING = 'agy_live_playing_v3';
+  const STORAGE_BG_MODE = 'agy_bg_mode_v3';
 
   const VIDEO_QUALITY_OPTIONS = {
     'auto': 'Tự động theo màn hình',
@@ -143,7 +144,9 @@
     const liveMediaPlaying = localStorage.getItem(STORAGE_LIVE_PLAYING) !== null
       ? localStorage.getItem(STORAGE_LIVE_PLAYING) !== 'false'
       : (init.liveMediaPlaying !== undefined ? Boolean(init.liveMediaPlaying) : true);
-    return { themeName, bubbleName, inputStyle, dimming, wpEnabled, customWp, userAvatar, agentAvatar, glassBlur, avatarSize, avatarRadius, wpRes, wpSharp, userChibi, workingChibi, chibiMode, userChibiSize, workChibiSize, wpBlink, showQuota5h, showQuotaWeek, showContextWindow, liveMediaFile, liveMediaType, videoQuality, liveMediaPlaying };
+    const rawBgMode = localStorage.getItem(STORAGE_BG_MODE) || init.bgMode || (liveMediaFile ? 'live' : 'static');
+    const bgMode = rawBgMode === 'live' ? 'live' : 'static';
+    return { themeName, bubbleName, inputStyle, dimming, wpEnabled, customWp, userAvatar, agentAvatar, glassBlur, avatarSize, avatarRadius, wpRes, wpSharp, userChibi, workingChibi, chibiMode, userChibiSize, workChibiSize, wpBlink, showQuota5h, showQuotaWeek, showContextWindow, liveMediaFile, liveMediaType, videoQuality, liveMediaPlaying, bgMode };
   }
 
   // Compress custom wallpaper uploads according to selected wpRes while staying within localStorage 5MB limit
@@ -487,6 +490,9 @@
       if (overrides.liveMediaPlaying !== undefined) {
         localStorage.setItem(STORAGE_LIVE_PLAYING, String(overrides.liveMediaPlaying));
       }
+      if (overrides.bgMode !== undefined) {
+        localStorage.setItem(STORAGE_BG_MODE, String(overrides.bgMode));
+      }
     } catch (e) {}
 
     if (window.agySaveThemeConfig) {
@@ -520,8 +526,11 @@
       ? `, radial-gradient(circle at 22% 72%, ${mainTheme.secondaryGlow} 0%, transparent 55%)`
       : '';
 
+    const isLiveActive = Boolean(st.wpEnabled && st.bgMode === 'live' && st.liveMediaFile && window.__AGY_MEDIA_BASE__);
     let bgLayers = '';
-    if (wpUrl) {
+    if (isLiveActive) {
+      bgLayers = 'none';
+    } else if (wpUrl) {
       const activeWpRef = `var(--agy-active-wp, url("${wpUrl}"))`;
       bgLayers = mainTheme.clearBackdrop
         ? `linear-gradient(180deg, rgba(${overlayRgb}, ${overlayAlpha}) 0%, rgba(${overlayRgb}, ${overlayAlpha}) 100%), ${activeWpRef}`
@@ -533,6 +542,7 @@
     const wpCss = st.wpEnabled ? `
       .agy-shell {
         background-image: ${bgLayers} !important;
+        ${isLiveActive ? 'background-color: #070910 !important;' : ''}
         background-size: cover !important;
         background-position: ${bgPosition} !important;
         background-repeat: no-repeat !important;
@@ -1080,15 +1090,15 @@
     if (useUnifiedGlass && typeof syncShellMetrics === 'function') {
       syncShellMetrics();
     }
-    if (st.wpEnabled && wpUrl) {
+    if (st.wpEnabled && wpUrl && !isLiveActive) {
       syncEnhancedWallpaper(wpUrl, st.wpRes, st.wpSharp);
     } else {
       syncEnhancedWallpaper('', st.wpRes, st.wpSharp);
     }
-    if (useUnifiedGlass) {
+    if (useUnifiedGlass && !isLiveActive) {
       const effectiveBlur = Number.isFinite(st.glassBlur) ? `${st.glassBlur}px` : (mainTheme.headerBlur || '3px');
       syncPrebakedGlass(wpUrl, overlayRgb, overlayAlpha, mainTheme.headerBg || '', effectiveBlur);
-    } else {
+    } else if (!isLiveActive) {
       syncPrebakedGlass(null);
     }
 
@@ -1602,13 +1612,15 @@
         letter-spacing: -0.01em;
       }
       #agy-live-bg-root {
-        position: absolute;
+        position: fixed;
         inset: 0;
+        width: 100vw;
+        height: 100vh;
         z-index: 0;
         pointer-events: none;
         overflow: hidden;
         clip-path: var(--agy-hole-clip, none);
-        contain: strict;
+        contain: layout paint;
       }
       #agy-live-bg-root > video,
       #agy-live-bg-root > canvas,
@@ -1848,10 +1860,25 @@
 
     container.innerHTML = `
       <div id="agy-theme-scroll-container" style="padding: 24px 32px 48px 32px; max-width: 860px; margin: 0 auto; overflow-y: auto; height: 100%; color: ${mText};">
+        <div style="border: 1px solid ${mainTheme.borderColor}; background: ${mCardBg}; border-radius: 12px; padding: 14px 20px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+          <div>
+            <div style="font-size: 14.5px; font-weight: 600; color: ${mText}; margin-bottom: 2px;">Chế độ hình nền</div>
+            <div style="font-size: 12px; color: ${mMuted};">Chọn dùng ảnh tĩnh hoặc video/ảnh động — bật chế độ này sẽ tự tắt hoàn toàn chế độ kia.</div>
+          </div>
+          <div style="display: inline-flex; padding: 3px; border-radius: 10px; background: ${mInputBg}; border: 1px solid ${mBorder}; gap: 4px;">
+            <button id="agy-mode-static-btn" type="button" style="padding: 6px 14px; border-radius: 7px; font-size: 12.5px; font-weight: 600; cursor: pointer; border: ${st.bgMode === 'static' ? '1px solid ' + mainTheme.borderColor : '1px solid transparent'}; background: ${st.bgMode === 'static' ? mainTheme.glow : 'transparent'}; color: ${st.bgMode === 'static' ? mainTheme.primary : mMuted}; transition: all 0.15s ease;">
+              Ảnh tĩnh (Static)
+            </button>
+            <button id="agy-mode-live-btn" type="button" style="padding: 6px 14px; border-radius: 7px; font-size: 12.5px; font-weight: 600; cursor: pointer; border: ${st.bgMode === 'live' ? '1px solid ' + mainTheme.borderColor : '1px solid transparent'}; background: ${st.bgMode === 'live' ? mainTheme.glow : 'transparent'}; color: ${st.bgMode === 'live' ? mainTheme.primary : mMuted}; transition: all 0.15s ease;">
+              Video / Ảnh động (Live)
+            </button>
+          </div>
+        </div>
+
         <div style="border: 1px solid ${mainTheme.borderColor}; background: ${mCardBg}; border-radius: 12px; padding: 16px 20px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 12px;">
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
             <div>
-              <div style="font-size: 14.5px; font-weight: 600; color: ${mText}; margin-bottom: 2px;">Wallpaper, Pre-Baked Blur & Config</div>
+              <div style="font-size: 14.5px; font-weight: 600; color: ${mText}; margin-bottom: 2px;">${st.bgMode === 'live' ? 'Độ tối, Kính mờ & Cấu hình' : 'Wallpaper, Pre-Baked Blur & Config'}</div>
               <div style="font-size: 12.5px; color: ${mMuted};">Balance artwork clarity, 120fps pre-baked frosted glass blur, or share config JSON.</div>
             </div>
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
@@ -1859,7 +1886,7 @@
                 <input id="agy-wp-toggle" type="checkbox" ${st.wpEnabled ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
                 Backdrop
               </label>
-              <label title="Hiệu ứng chớp mắt tự nhiên trên ảnh nền (siêu nhẹ, 0% CPU)" style="display: ${mainTheme.blinkConfig ? 'flex' : 'none'}; align-items: center; gap: 6px; font-size: 12.5px; color: ${mLabel}; cursor: pointer;">
+              <label title="Hiệu ứng chớp mắt tự nhiên trên ảnh nền (siêu nhẹ, 0% CPU)" style="display: ${(st.bgMode === 'static' && mainTheme.blinkConfig) ? 'flex' : 'none'}; align-items: center; gap: 6px; font-size: 12.5px; color: ${mLabel}; cursor: pointer;">
                 <input id="agy-wp-blink-toggle" type="checkbox" ${st.wpBlink ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
                 Chớp mắt
               </label>
@@ -1873,7 +1900,7 @@
                 <input id="agy-blur-slider" type="range" min="0" max="16" value="${st.glassBlur}" style="width: 78px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 5px;" />
                 <span id="agy-blur-val" style="min-width: 30px; text-align: right;">${st.glassBlur}px</span>
               </label>
-              <label style="padding: 5px 10px; border-radius: 8px; background: ${mBtnBg}; border: 1px solid ${mainTheme.borderColor}; color: ${mText}; font-size: 12px; cursor: pointer; white-space: nowrap;">
+              <label style="display: ${st.bgMode === 'static' ? 'inline-block' : 'none'}; padding: 5px 10px; border-radius: 8px; background: ${mBtnBg}; border: 1px solid ${mainTheme.borderColor}; color: ${mText}; font-size: 12px; cursor: pointer; white-space: nowrap;">
                 Custom Image
                 <input id="agy-wp-upload" type="file" accept="image/*" style="display: none;" />
               </label>
@@ -1895,7 +1922,7 @@
               <button id="agy-import-apply" type="button" style="padding: 5px 12px; border-radius: 7px; background: ${mainTheme.primary}; color: #090d16; font-weight: 600; font-size: 12px; border: none; cursor: pointer;">Apply JSON</button>
             </div>
           </div>
-          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; padding-top: 10px; border-top: 1px solid ${mDivider};">
+          <div style="display: ${st.bgMode === 'static' ? 'flex' : 'none'}; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; padding-top: 10px; border-top: 1px solid ${mDivider};">
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
               <span style="font-size: 13px; font-weight: 600; color: ${mText};">Độ phân giải & Sắc nét ảnh:</span>
               <span id="agy-wp-dims-badge" style="font-size: 11.5px; padding: 2px 8px; border-radius: 9999px; background: ${mainTheme.glow}; color: ${mainTheme.primary}; border: 1px solid ${mainTheme.borderColor}; font-weight: 500;">${escapeHtml((window.__AGY_SHARP_WP_CACHE__ && window.__AGY_SHARP_WP_CACHE__.dimsText) || 'Đang xử lý...')}</span>
@@ -1916,7 +1943,7 @@
           </div>
         </div>
 
-        <div style="border: 1px solid ${mainTheme.borderColor}; background: ${mCardBg}; border-radius: 12px; padding: 14px 20px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px;">
+        <div id="agy-live-media-card" style="border: 1px solid ${mainTheme.borderColor}; background: ${mCardBg}; border-radius: 12px; padding: 14px 20px; margin-bottom: 14px; display: ${st.bgMode === 'live' ? 'flex' : 'none'}; flex-direction: column; gap: 10px;">
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
             <div>
               <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 2px;">
@@ -1960,7 +1987,7 @@
           <div id="agy-live-status-msg" style="display: none; font-size: 11.5px; color: ${mainTheme.primary};"></div>
         </div>
 
-        <div style="border: 1px solid ${mainTheme.borderColor}; background: ${mCardBg}; border-radius: 12px; padding: 14px 20px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px;">
+        <div id="agy-live-media-card" style="border: 1px solid ${mainTheme.borderColor}; background: ${mCardBg}; border-radius: 12px; padding: 14px 20px; margin-bottom: 14px; display: ${st.bgMode === 'live' ? 'flex' : 'none'}; flex-direction: column; gap: 10px;">
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
             <div>
               <div style="font-size: 14px; font-weight: 600; color: ${mText}; margin-bottom: 2px;">Thanh trạng thái ô nhập (Quota & Context)</div>
@@ -2371,6 +2398,21 @@
       });
     }
 
+    const modeStaticBtn = container.querySelector('#agy-mode-static-btn');
+    const modeLiveBtn = container.querySelector('#agy-mode-live-btn');
+    if (modeStaticBtn) {
+      modeStaticBtn.addEventListener('click', () => {
+        applyTheme({ bgMode: 'static' });
+        renderThemePanels(container);
+      });
+    }
+    if (modeLiveBtn) {
+      modeLiveBtn.addEventListener('click', () => {
+        applyTheme({ bgMode: 'live', wpEnabled: true });
+        renderThemePanels(container);
+      });
+    }
+
     const liveUpload = container.querySelector('#agy-live-upload');
     const liveSelect = container.querySelector('#agy-live-select');
     const liveClearBtn = container.querySelector('#agy-live-clear-btn');
@@ -2417,7 +2459,7 @@
           });
           const data = await resp.json();
           if (!data || !data.ok) throw new Error((data && data.error) || 'Upload thất bại');
-          applyTheme({ liveMediaFile: data.name, liveMediaType: data.type, liveMediaPlaying: true, wpEnabled: true });
+          applyTheme({ bgMode: 'live', liveMediaFile: data.name, liveMediaType: data.type, liveMediaPlaying: true, wpEnabled: true });
           if (livePlayToggle) livePlayToggle.checked = true;
           setLiveMsg(`Đã áp dụng hình nền động: ${data.name} ✓`);
           refreshLiveMediaList();
@@ -2431,22 +2473,21 @@
       liveSelect.addEventListener('change', (e) => {
         const val = e.target.value;
         if (!val) {
-          applyTheme({ liveMediaFile: '', liveMediaType: '' });
-          setLiveMsg('Đã chuyển về hình nền tĩnh.');
+          applyTheme({ bgMode: 'static', liveMediaFile: '', liveMediaType: '' });
+          renderThemePanels(container);
           return;
         }
         const opt = e.target.selectedOptions && e.target.selectedOptions[0];
         const mType = (opt && opt.dataset && opt.dataset.type) || (/\.(mp4|webm|mov|m4v)$/i.test(val) ? 'video' : 'image');
-        applyTheme({ liveMediaFile: val, liveMediaType: mType, liveMediaPlaying: true, wpEnabled: true });
+        applyTheme({ bgMode: 'live', liveMediaFile: val, liveMediaType: mType, liveMediaPlaying: true, wpEnabled: true });
         if (livePlayToggle) livePlayToggle.checked = true;
         setLiveMsg(`Đang dùng nền động: ${val}`);
       });
     }
     if (liveClearBtn) {
       liveClearBtn.addEventListener('click', () => {
-        applyTheme({ liveMediaFile: '', liveMediaType: '' });
-        if (liveSelect) liveSelect.value = '';
-        setLiveMsg('Đã tắt nền động, quay lại hình nền tĩnh.');
+        applyTheme({ bgMode: 'static' });
+        renderThemePanels(container);
       });
     }
     if (liveDeleteBtn) {
@@ -2518,7 +2559,7 @@
             throw new Error('Config must be a JSON object');
           }
           const allowed = {};
-          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'customWp', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'wpRes', 'wpSharp', 'userChibi', 'workingChibi', 'chibiMode', 'userChibiSize', 'workChibiSize', 'wpBlink', 'showQuota5h', 'showQuotaWeek', 'showContextWindow', 'liveMediaFile', 'liveMediaType', 'videoQuality', 'liveMediaPlaying'];
+          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'customWp', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'wpRes', 'wpSharp', 'userChibi', 'workingChibi', 'chibiMode', 'userChibiSize', 'workChibiSize', 'wpBlink', 'showQuota5h', 'showQuotaWeek', 'showContextWindow', 'liveMediaFile', 'liveMediaType', 'videoQuality', 'liveMediaPlaying', 'bgMode'];
           keys.forEach((k) => {
             if (parsed[k] !== undefined) allowed[k] = parsed[k];
           });
@@ -2558,6 +2599,7 @@
       localStorage.removeItem(STORAGE_LIVE_MEDIA_TYPE);
       localStorage.removeItem(STORAGE_VIDEO_QUALITY);
       localStorage.removeItem(STORAGE_LIVE_PLAYING);
+      localStorage.removeItem(STORAGE_BG_MODE);
       applyTheme({
         themeName: DEFAULT_THEME_KEY,
         bubbleName: DEFAULT_THEME_KEY,
@@ -2584,7 +2626,8 @@
         liveMediaFile: '',
         liveMediaType: '',
         videoQuality: 'auto',
-        liveMediaPlaying: true
+        liveMediaPlaying: true,
+        bgMode: 'static'
       });
       renderThemePanels(container);
     });
@@ -2732,7 +2775,7 @@
   function syncBlinkLayer(shell, shellRect) {
     const st = getState();
     const mainTheme = THEMES[st.themeName] || THEMES[DEFAULT_THEME_KEY] || {};
-    const bc = (st.wpEnabled && st.wpBlink && !st.customWp && !st.liveMediaFile && mainTheme.blinkConfig) ? mainTheme.blinkConfig : null;
+    const bc = (st.wpEnabled && st.bgMode === 'static' && st.wpBlink && !st.customWp && mainTheme.blinkConfig) ? mainTheme.blinkConfig : null;
     let root = document.getElementById('agy-wp-blink-root');
     if (!bc) {
       if (root) root.remove();
@@ -3339,9 +3382,9 @@
     const st = stOverride || getState();
     const shell = document.querySelector('.agy-shell');
     const base = window.__AGY_MEDIA_BASE__;
-    if (!shell || !st.wpEnabled || !st.liveMediaFile || !base) {
+    if (!shell || !st.wpEnabled || st.bgMode !== 'live' || !st.liveMediaFile || !base) {
       destroyLiveMediaLayer();
-      updateLiveDimsBadge('Đang tắt');
+      updateLiveDimsBadge(st.bgMode === 'live' ? 'Chưa chọn video/GIF' : 'Đang tắt');
       return;
     }
 
