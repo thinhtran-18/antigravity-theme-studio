@@ -23,8 +23,223 @@ const CONFIG_FILE = process.env.AGY_CONFIG_PATH || path.join(ROOT_DIR, 'theme_co
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
 const PAYLOAD_PATH = path.join(DIST_DIR, 'theme_payload.js');
 const LOG_FILE = path.join(ROOT_DIR, 'daemon.log');
+const USER_MEDIA_DIR = path.join(ROOT_DIR, 'user_media');
+const BUNDLED_MEDIA_DIR = path.join(ROOT_DIR, 'themes', 'media');
 const BRAIN_DIR = path.join(os.homedir(), '.gemini', 'antigravity', 'brain');
 const DEFAULT_CONFIG = {};
+
+const MEDIA_MIME = {
+    '.mp4': 'video/mp4',
+    '.webm': 'video/webm',
+    '.mov': 'video/quicktime',
+    '.m4v': 'video/mp4',
+    '.gif': 'image/gif',
+    '.webp': 'image/webp',
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+};
+const MAX_MEDIA_BYTES = 300 * 1024 * 1024;
+let mediaServer = null;
+let mediaPort = 0;
+
+function sanitizeMediaName(rawName) {
+    const base = path.basename(String(rawName || '')).replace(/[^a-zA-Z0-9._-]/g, '_');
+    const ext = path.extname(base).toLowerCase();
+    if (!base || !MEDIA_MIME[ext]) return '';
+    return base.slice(0, 140);
+}
+
+function getMediaType(fileName) {
+    const ext = path.extname(String(fileName || '')).toLowerCase();
+    return ['.mp4', '.webm', '.mov', '.m4v'].includes(ext) ? 'video' : 'image';
+}
+
+function resolveMediaPath(safeName) {
+    if (!safeName) return null;
+    const uPath = path.join(USER_MEDIA_DIR, safeName);
+    if (fs.existsSync(uPath) && fs.statSync(uPath).isFile()) return { fullPath: uPath, bundled: false };
+    const bPath = path.join(BUNDLED_MEDIA_DIR, safeName);
+    if (fs.existsSync(bPath) && fs.statSync(bPath).isFile()) return { fullPath: bPath, bundled: true };
+    return null;
+}
+
+function listAllMedia() {
+    const items = [];
+    const seen = new Set();
+    const scan = (dir, bundled) => {
+        if (!fs.existsSync(dir)) return;
+        for (const name of fs.readdirSync(dir)) {
+            const safe = sanitizeMediaName(name);
+            if (!safe || safe !== name || seen.has(safe)) continue;
+            try {
+                const st = fs.statSync(path.join(dir, name));
+                if (!st.isFile()) continue;
+                seen.add(safe);
+                items.push({ name: safe, type: getMediaType(safe), size: st.size, bundled, mtimeMs: st.mtimeMs });
+            } catch (_) {}
+        }
+    };
+    scan(USER_MEDIA_DIR, false);
+    scan(BUNDLED_MEDIA_DIR, true);
+    items.sort((a, b) => b.mtimeMs - a.mtimeMs);
+    return items;
+}
+
+function startMediaServer() {
+    return new Promise((resolve) => {
+        try {
+            if (!fs.existsSync(USER_MEDIA_DIR)) fs.mkdirSync(USER_MEDIA_DIR, { recursive: true });
+        } catch (_) {}
+
+        mediaServer = http.createServer((req, res) => {
+            const corsHeaders = {
+                'Access-Control-Allow-Origin': '*',
+                'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+                'Access-Control-Allow-Headers': 'Content-Type, Range',
+            };
+            if (req.method === 'OPTIONS') {
+                res.writeHead(204, corsHeaders);
+                res.end();
+                return;
+            }
+
+            const u = new URL(req.url || '/', 'http://127.0.0.1');
+
+            if (req.method === 'GET' && u.pathname === '/list') {
+                res.writeHead(200, { ...corsHeaders, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+                res.end(JSON.stringify({ ok: true, items: listAllMedia() }));
+                return;
+            }
+
+            if (req.method === 'POST' && u.pathname === '/upload') {
+                const safeName = sanitizeMediaName(u.searchParams.get('name'));
+                if (!safeName) {
+                    res.writeHead(400, { ...corsHeaders, 'Content-Type': 'application/json' });
+                    res.end(JSON.stringify({ ok: false, error: 'Unsupported file type. Use .mp4, .webm, .gif, .webp' }));
+                    return;
+                }
+                try {
+                    if (!fs.existsSync(USER_MEDIA_DIR)) fs.mkdirSync(USER_MEDIA_DIR, { recursive: true });
+                } catch (_) {}
+                const outPath = path.join(USER_MEDIA_DIR, safeName);
+                const tmpPath = outPath + '.uploading';
+                const ws = fs.createWriteStream(tmpPath);
+                let total = 0;
+                let aborted = false;
+
+                req.on('data', (chunk) => {
+                    if (aborted) return;
+                    total += chunk.length;
+                    if (total > MAX_MEDIA_BYTES) {
+                        aborted = true;
+                        ws.destroy();
+                        try { fs.unlinkSync(tmpPath); } catch (_) {}
+                        res.writeHead(413, { ...corsHeaders, 'Content-Type': 'application/json' });
+                        res.end(JSON.stringify({ ok: false, error: 'File exceeds 300MB limit' }));
+                        req.destroy();
+                        return;
+                    }
+                    ws.write(chunk);
+                });
+                req.on('end', () => {
+                    if (aborted) return;
+                    ws.end(() => {
+                        try {
+                            fs.renameSync(tmpPath, outPath);
+                            res.writeHead(200, { ...corsHeaders, 'Content-Type': 'application/json' });
+                            res.end(JSON.stringify({ ok: true, name: safeName, type: getMediaType(safeName), size: total }));
+                        } catch (err) {
+                            res.writeHead(500, { ...corsHeaders, 'Content-Type': 'application/json' });
+                            res.end(JSON.stringify({ ok: false, error: err.message }));
+                        }
+                    });
+                });
+                req.on('error', () => {
+                    aborted = true;
+                    ws.destroy();
+                    try { fs.unlinkSync(tmpPath); } catch (_) {}
+                });
+                return;
+            }
+
+            if (u.pathname.startsWith('/media/')) {
+                const rawName = decodeURIComponent(u.pathname.slice('/media/'.length));
+                const safeName = sanitizeMediaName(rawName);
+                if (req.method === 'DELETE') {
+                    if (!safeName) {
+                        res.writeHead(400, { ...corsHeaders, 'Content-Type': 'application/json' });
+                        res.end(JSON.stringify({ ok: false, error: 'Invalid filename' }));
+                        return;
+                    }
+                    const uPath = path.join(USER_MEDIA_DIR, safeName);
+                    if (fs.existsSync(uPath)) {
+                        try { fs.unlinkSync(uPath); } catch (_) {}
+                    }
+                    res.writeHead(200, { ...corsHeaders, 'Content-Type': 'application/json' });
+                    res.end(JSON.stringify({ ok: true }));
+                    return;
+                }
+
+                if (req.method === 'GET') {
+                    const found = resolveMediaPath(safeName);
+                    if (!found) {
+                        res.writeHead(404, corsHeaders);
+                        res.end('Not Found');
+                        return;
+                    }
+                    const stat = fs.statSync(found.fullPath);
+                    const ext = path.extname(safeName).toLowerCase();
+                    const mime = MEDIA_MIME[ext] || 'application/octet-stream';
+                    const range = req.headers.range;
+                    if (range) {
+                        const m = range.match(/bytes=(\d*)-(\d*)/);
+                        const start = m && m[1] ? parseInt(m[1], 10) : 0;
+                        const end = m && m[2] ? Math.min(stat.size - 1, parseInt(m[2], 10)) : stat.size - 1;
+                        if (start >= stat.size || end < start) {
+                            res.writeHead(416, { ...corsHeaders, 'Content-Range': `bytes */${stat.size}` });
+                            res.end();
+                            return;
+                        }
+                        res.writeHead(206, {
+                            ...corsHeaders,
+                            'Content-Range': `bytes ${start}-${end}/${stat.size}`,
+                            'Accept-Ranges': 'bytes',
+                            'Content-Length': end - start + 1,
+                            'Content-Type': mime,
+                            'Cache-Control': 'no-cache',
+                        });
+                        fs.createReadStream(found.fullPath, { start, end }).pipe(res);
+                    } else {
+                        res.writeHead(200, {
+                            ...corsHeaders,
+                            'Accept-Ranges': 'bytes',
+                            'Content-Length': stat.size,
+                            'Content-Type': mime,
+                            'Cache-Control': 'no-cache',
+                        });
+                        fs.createReadStream(found.fullPath).pipe(res);
+                    }
+                    return;
+                }
+            }
+
+            res.writeHead(404, corsHeaders);
+            res.end('Not Found');
+        });
+
+        mediaServer.on('error', (err) => {
+            log(`Media server error: ${err.message}`);
+            resolve(0);
+        });
+        mediaServer.listen(0, '127.0.0.1', () => {
+            const addr = mediaServer.address();
+            mediaPort = addr && typeof addr === 'object' ? addr.port : 0;
+            log(`Local media server listening on http://127.0.0.1:${mediaPort}`);
+            resolve(mediaPort);
+        });
+    });
+}
 
 const WINDOW_5H_MS = 5 * 60 * 60 * 1000;
 const WINDOW_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -304,8 +519,9 @@ function buildInjectedSource() {
     missingPayloadLogged = false;
 
     const cfgJson = JSON.stringify(readConfig());
+    const mediaBase = mediaPort ? `http://127.0.0.1:${mediaPort}` : '';
     const payloadCode = fs.readFileSync(PAYLOAD_PATH, 'utf8');
-    return `window.__AGY_INITIAL_CONFIG__ = ${cfgJson};\n${payloadCode}`;
+    return `window.__AGY_INITIAL_CONFIG__ = ${cfgJson};\nwindow.__AGY_MEDIA_BASE__ = ${JSON.stringify(mediaBase)};\n${payloadCode}`;
 }
 
 function getPortInfo() {
@@ -587,6 +803,9 @@ function shutdown(signal) {
     log(`Shutting down on ${signal}.`);
     if (scanTimer) clearTimeout(scanTimer);
     if (telemetryTimer) clearInterval(telemetryTimer);
+    if (mediaServer) {
+        try { mediaServer.close(); } catch (_) {}
+    }
     for (const s of sessions.values()) {
         try {
             s.ws.close();
@@ -603,6 +822,8 @@ process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('exit', removePidLock);
 
 log(`Theme daemon started (PID ${process.pid}, platform=${process.platform}, portFile=${resolvePortFile()}).`);
-watchPayload();
-startTelemetryLoop();
-scanPages();
+startMediaServer().then(() => {
+    watchPayload();
+    startTelemetryLoop();
+    scanPages();
+});

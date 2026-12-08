@@ -27,7 +27,18 @@ Hiển thị ngang gọn gàng ngay bên phải nút chọn model:
   - Bấm vào bất kỳ ô nào để mở bảng chi tiết (Input / Cache / Output, số lượt, đếm ngược reset, nút **Đồng bộ Models** 1 chạm và nút mở nhanh **Custom Theme Studio**).
   - Bật/tắt độc lập từng ô (`Quota 5h`, `Quota Week`, `Context Window`) hoặc **Bật/Tắt tất cả** trong **Custom Theme Studio**.
 
-### 2. Custom Theme Studio (Zero Live Blur — 120fps)
+### 2. Hình nền động (Video / GIF Live Wallpaper) & Chọn chất lượng
+Hỗ trợ cài bất kỳ video động (`.mp4`, `.webm`, `.mov`) hoặc ảnh động (`.gif`, `.webp`) làm nền trực tiếp trong **Custom Theme Studio**:
+
+- **Tải lên & quản lý thư viện ngay trong UI:** Bấm **Tải Video / GIF** trong Custom Theme Studio (lưu cục bộ tại `user_media/`, hỗ trợ tối đa 300MB, stream bằng HTTP `Range` siêu nhẹ, tự giữ sau mỗi lần khởi động lại Antigravity). Có menu chọn nhanh nhiều video đã lưu, nút **Phát / Tạm dừng**, **Xóa file**, và **Tắt nền động**.
+- **5 mức chất lượng video theo màn hình:**
+  - `Tự động theo màn hình` — tự chọn mức tối ưu theo độ phân giải & DPI màn hình.
+  - `Gốc / 4K (60fps)` & `Full HD 1080p (60fps)` — giải mã phần cứng GPU gốc sắc nét.
+  - `Cân bằng HD 720p (30fps)` & `Tiết kiệm 540p (24fps)` — giảm tải GPU & tiết kiệm pin cho laptop.
+- **Tự động tối ưu:** Tự tạm dừng khi ẩn/thu nhỏ cửa sổ (0% GPU nền), tự trích 1 khung hình làm kính mờ dựng trước (Zero Live Blur), giữ nguyên lỗ cắt Split Browser và thanh chỉnh độ tối `Dim`.
+- **Nguồn hình nền động gợi ý:** Bạn có thể tải miễn phí hàng nghìn video 4K / 1080p đẹp tại **[Motion Backgrounds (motionbgs.com)](https://motionbgs.com/)** rồi nạp trực tiếp vào Custom Theme Studio.
+
+### 3. Custom Theme Studio (Zero Live Blur — 120fps)
 - **Kiến trúc Zero Live Blur:** Sử dụng kính mờ dựng trước bằng offscreen canvas (`syncPrebakedGlass`) thay vì CSS `backdrop-filter: blur(...)`, giúp cuộn trang trong Electron mượt mà 60–120fps không tụt khung hình.
 - **Nâng độ phân giải & làm nét ảnh nền:** Hỗ trợ resample chất lượng cao + Unsharp Mask (720p, 1080p, 2K, 4K, Gốc tối đa) kèm huy hiệu hiển thị kích thước thực.
 - **3 Theme Preset có sẵn:**

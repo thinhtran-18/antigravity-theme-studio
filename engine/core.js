@@ -26,6 +26,18 @@
   const STORAGE_SHOW_QUOTA_WEEK = 'agy_show_quota_week_v3';
   const STORAGE_SHOW_CTX_WINDOW = 'agy_show_ctx_window_v3';
   const STORAGE_SYNCED_QUOTA = 'agy_synced_quota_v3';
+  const STORAGE_LIVE_MEDIA_FILE = 'agy_live_media_file_v3';
+  const STORAGE_LIVE_MEDIA_TYPE = 'agy_live_media_type_v3';
+  const STORAGE_VIDEO_QUALITY = 'agy_video_quality_v3';
+  const STORAGE_LIVE_PLAYING = 'agy_live_playing_v3';
+
+  const VIDEO_QUALITY_OPTIONS = {
+    'auto': 'Tự động theo màn hình',
+    'ultra': 'Gốc / 4K (60fps)',
+    'high': 'Full HD 1080p (60fps)',
+    'balanced': 'Cân bằng HD 720p (30fps)',
+    'eco': 'Tiết kiệm 540p (24fps)'
+  };
 
   const CHIBI_MODES = {
     'always': ' Giống video (Hiện ở Chat & Working/Worked)',
@@ -120,7 +132,18 @@
     const showContextWindow = localStorage.getItem(STORAGE_SHOW_CTX_WINDOW) !== null
       ? localStorage.getItem(STORAGE_SHOW_CTX_WINDOW) !== 'false'
       : (init.showContextWindow !== undefined ? Boolean(init.showContextWindow) : true);
-    return { themeName, bubbleName, inputStyle, dimming, wpEnabled, customWp, userAvatar, agentAvatar, glassBlur, avatarSize, avatarRadius, wpRes, wpSharp, userChibi, workingChibi, chibiMode, userChibiSize, workChibiSize, wpBlink, showQuota5h, showQuotaWeek, showContextWindow };
+    const liveMediaFile = localStorage.getItem(STORAGE_LIVE_MEDIA_FILE) !== null
+      ? localStorage.getItem(STORAGE_LIVE_MEDIA_FILE)
+      : (init.liveMediaFile || '');
+    const liveMediaType = localStorage.getItem(STORAGE_LIVE_MEDIA_TYPE) !== null
+      ? localStorage.getItem(STORAGE_LIVE_MEDIA_TYPE)
+      : (init.liveMediaType || '');
+    const rawVq = localStorage.getItem(STORAGE_VIDEO_QUALITY) || init.videoQuality || 'auto';
+    const videoQuality = VIDEO_QUALITY_OPTIONS[rawVq] ? rawVq : 'auto';
+    const liveMediaPlaying = localStorage.getItem(STORAGE_LIVE_PLAYING) !== null
+      ? localStorage.getItem(STORAGE_LIVE_PLAYING) !== 'false'
+      : (init.liveMediaPlaying !== undefined ? Boolean(init.liveMediaPlaying) : true);
+    return { themeName, bubbleName, inputStyle, dimming, wpEnabled, customWp, userAvatar, agentAvatar, glassBlur, avatarSize, avatarRadius, wpRes, wpSharp, userChibi, workingChibi, chibiMode, userChibiSize, workChibiSize, wpBlink, showQuota5h, showQuotaWeek, showContextWindow, liveMediaFile, liveMediaType, videoQuality, liveMediaPlaying };
   }
 
   // Compress custom wallpaper uploads according to selected wpRes while staying within localStorage 5MB limit
@@ -451,6 +474,18 @@
       }
       if (overrides.showContextWindow !== undefined) {
         localStorage.setItem(STORAGE_SHOW_CTX_WINDOW, String(overrides.showContextWindow));
+      }
+      if (overrides.liveMediaFile !== undefined) {
+        localStorage.setItem(STORAGE_LIVE_MEDIA_FILE, String(overrides.liveMediaFile));
+      }
+      if (overrides.liveMediaType !== undefined) {
+        localStorage.setItem(STORAGE_LIVE_MEDIA_TYPE, String(overrides.liveMediaType));
+      }
+      if (overrides.videoQuality !== undefined) {
+        localStorage.setItem(STORAGE_VIDEO_QUALITY, String(overrides.videoQuality));
+      }
+      if (overrides.liveMediaPlaying !== undefined) {
+        localStorage.setItem(STORAGE_LIVE_PLAYING, String(overrides.liveMediaPlaying));
       }
     } catch (e) {}
 
@@ -1566,6 +1601,35 @@
         opacity: 0.75;
         letter-spacing: -0.01em;
       }
+      #agy-live-bg-root {
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        overflow: hidden;
+        clip-path: var(--agy-hole-clip, none);
+        contain: strict;
+      }
+      #agy-live-bg-root > video,
+      #agy-live-bg-root > canvas,
+      #agy-live-bg-root > img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        pointer-events: none;
+      }
+      #agy-live-bg-scrim {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: linear-gradient(180deg, rgba(${overlayRgb}, ${overlayAlpha * 0.85}) 0%, rgba(${overlayRgb}, ${overlayAlpha}) 100%);
+      }
+      .agy-shell > :not(#agy-live-bg-root):not(#agy-wp-blink-root) {
+        position: relative;
+        z-index: 1;
+      }
       #agy-stat-popover {
         position: fixed;
         z-index: 2147483000;
@@ -1588,6 +1652,9 @@
     }
     if (typeof syncComposerStatusBar === 'function') {
       syncComposerStatusBar();
+    }
+    if (typeof syncLiveMediaLayer === 'function') {
+      syncLiveMediaLayer(st);
     }
   }
 
@@ -1672,6 +1739,7 @@
     if (statBar) statBar.remove();
     const statPop = document.getElementById('agy-stat-popover');
     if (statPop) statPop.remove();
+    if (typeof destroyLiveMediaLayer === 'function') destroyLiveMediaLayer();
     document.querySelectorAll('[data-agy-scroll-bound]').forEach(el => {
       delete el.dataset.agyScrollBound;
       el.classList.remove('agy-scrolled');
@@ -1846,6 +1914,50 @@
               </label>
             </div>
           </div>
+        </div>
+
+        <div style="border: 1px solid ${mainTheme.borderColor}; background: ${mCardBg}; border-radius: 12px; padding: 14px 20px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+            <div>
+              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 2px;">
+                <span style="font-size: 14px; font-weight: 600; color: ${mText};">Hình nền động (Video / GIF Live Wallpaper)</span>
+                <span id="agy-live-dims-badge" style="font-size: 11px; padding: 2px 8px; border-radius: 9999px; background: ${mainTheme.glow}; color: ${mainTheme.primary}; border: 1px solid ${mainTheme.borderColor}; font-weight: 500;">${escapeHtml(st.liveMediaFile ? (window.__AGY_LIVE_MEDIA_META__ || st.liveMediaFile) : 'Đang tắt')}</span>
+              </div>
+              <div style="font-size: 12px; color: ${mMuted};">Hỗ trợ .mp4, .webm, .gif, .webp (tự tạm dừng khi ẩn cửa sổ) — gợi ý kho nền động miễn phí tại <strong style="color: ${mLabel};">motionbgs.com</strong>.</div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <label style="padding: 5px 10px; border-radius: 8px; background: ${mainTheme.glow}; border: 1px solid ${mainTheme.borderColor}; color: ${mainTheme.primary}; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap;">
+                Tải Video / GIF
+                <input id="agy-live-upload" type="file" accept="video/mp4,video/webm,video/quicktime,image/gif,image/webp" style="display: none;" />
+              </label>
+              <button id="agy-live-clear-btn" type="button" style="padding: 5px 10px; border-radius: 8px; background: ${mBtnBg}; border: 1px solid ${mBorder}; color: ${mLabel}; font-size: 12px; cursor: pointer; white-space: nowrap;">
+                Tắt nền động
+              </button>
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid ${mDivider};">
+            <label style="display: flex; align-items: center; gap: 7px; font-size: 12px; color: ${mLabel};">
+              Thư viện
+              <select id="agy-live-select" style="max-width: 210px; padding: 4px 9px; border-radius: 7px; background: ${mInputBg}; border: 1px solid ${mainTheme.borderColor}; color: ${mText}; font-size: 12px; cursor: pointer; outline: none;">
+                <option value="" style="background: #140a20; color: #f8fafc;">-- Dùng ảnh tĩnh --</option>
+                ${st.liveMediaFile ? `<option value="${escapeHtml(st.liveMediaFile)}" selected style="background: #140a20; color: #f8fafc;">${escapeHtml(st.liveMediaFile)}</option>` : ''}
+              </select>
+            </label>
+            <button id="agy-live-delete-btn" type="button" title="Xóa file đang chọn khỏi user_media" style="padding: 4px 9px; border-radius: 7px; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.30); color: ${isLightModal ? '#b91c1c' : '#fca5a5'}; font-size: 11.5px; cursor: pointer;">
+              Xóa file
+            </button>
+            <label style="display: flex; align-items: center; gap: 7px; font-size: 12px; color: ${mLabel};">
+              Chất lượng video
+              <select id="agy-video-quality-select" style="padding: 4px 9px; border-radius: 7px; background: ${mInputBg}; border: 1px solid ${mainTheme.borderColor}; color: ${mText}; font-size: 12px; cursor: pointer; outline: none;">
+                ${Object.entries(VIDEO_QUALITY_OPTIONS).map(([val, label]) => `<option value="${val}" ${st.videoQuality === val ? 'selected' : ''} style="background: #140a20; color: #f8fafc;">${escapeHtml(label)}</option>`).join('')}
+              </select>
+            </label>
+            <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: ${mLabel}; cursor: pointer; margin-left: auto;">
+              <input id="agy-live-play-toggle" type="checkbox" ${st.liveMediaPlaying ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
+              Đang phát
+            </label>
+          </div>
+          <div id="agy-live-status-msg" style="display: none; font-size: 11.5px; color: ${mainTheme.primary};"></div>
         </div>
 
         <div style="border: 1px solid ${mainTheme.borderColor}; background: ${mCardBg}; border-radius: 12px; padding: 14px 20px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px;">
@@ -2259,6 +2371,111 @@
       });
     }
 
+    const liveUpload = container.querySelector('#agy-live-upload');
+    const liveSelect = container.querySelector('#agy-live-select');
+    const liveClearBtn = container.querySelector('#agy-live-clear-btn');
+    const liveDeleteBtn = container.querySelector('#agy-live-delete-btn');
+    const videoQualitySelect = container.querySelector('#agy-video-quality-select');
+    const livePlayToggle = container.querySelector('#agy-live-play-toggle');
+    const liveStatusMsg = container.querySelector('#agy-live-status-msg');
+    const setLiveMsg = (txt) => {
+      if (!liveStatusMsg) return;
+      liveStatusMsg.textContent = txt || '';
+      liveStatusMsg.style.display = txt ? 'block' : 'none';
+    };
+
+    const refreshLiveMediaList = () => {
+      const base = window.__AGY_MEDIA_BASE__;
+      if (!base || !liveSelect) return;
+      fetch(base + '/list').then(r => r.json()).then(data => {
+        if (!data || !data.ok || !Array.isArray(data.items)) return;
+        const curFile = getState().liveMediaFile;
+        liveSelect.innerHTML = `<option value="" style="background: #140a20; color: #f8fafc;">-- Dùng ảnh tĩnh --</option>` +
+          data.items.map(it => {
+            const mb = (it.size / (1024 * 1024)).toFixed(1);
+            const tag = it.type === 'video' ? 'MP4/Video' : 'GIF/Ảnh động';
+            return `<option value="${escapeHtml(it.name)}" data-type="${it.type}" ${curFile === it.name ? 'selected' : ''} style="background: #140a20; color: #f8fafc;">${escapeHtml(it.name)} (${mb}MB · ${tag})</option>`;
+          }).join('');
+      }).catch(() => {});
+    };
+    refreshLiveMediaList();
+
+    if (liveUpload) {
+      liveUpload.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const base = window.__AGY_MEDIA_BASE__;
+        if (!base) {
+          setLiveMsg('Media server chưa sẵn sàng — hãy khởi động lại theme daemon.');
+          return;
+        }
+        setLiveMsg(`Đang tải lên ${file.name} (${(file.size / 1048576).toFixed(1)} MB)...`);
+        try {
+          const resp = await fetch(`${base}/upload?name=${encodeURIComponent(file.name)}`, {
+            method: 'POST',
+            body: file
+          });
+          const data = await resp.json();
+          if (!data || !data.ok) throw new Error((data && data.error) || 'Upload thất bại');
+          applyTheme({ liveMediaFile: data.name, liveMediaType: data.type, liveMediaPlaying: true, wpEnabled: true });
+          if (livePlayToggle) livePlayToggle.checked = true;
+          setLiveMsg(`Đã áp dụng hình nền động: ${data.name} ✓`);
+          refreshLiveMediaList();
+        } catch (err) {
+          setLiveMsg('Lỗi tải lên: ' + err.message);
+        }
+        e.target.value = '';
+      });
+    }
+    if (liveSelect) {
+      liveSelect.addEventListener('change', (e) => {
+        const val = e.target.value;
+        if (!val) {
+          applyTheme({ liveMediaFile: '', liveMediaType: '' });
+          setLiveMsg('Đã chuyển về hình nền tĩnh.');
+          return;
+        }
+        const opt = e.target.selectedOptions && e.target.selectedOptions[0];
+        const mType = (opt && opt.dataset && opt.dataset.type) || (/\.(mp4|webm|mov|m4v)$/i.test(val) ? 'video' : 'image');
+        applyTheme({ liveMediaFile: val, liveMediaType: mType, liveMediaPlaying: true, wpEnabled: true });
+        if (livePlayToggle) livePlayToggle.checked = true;
+        setLiveMsg(`Đang dùng nền động: ${val}`);
+      });
+    }
+    if (liveClearBtn) {
+      liveClearBtn.addEventListener('click', () => {
+        applyTheme({ liveMediaFile: '', liveMediaType: '' });
+        if (liveSelect) liveSelect.value = '';
+        setLiveMsg('Đã tắt nền động, quay lại hình nền tĩnh.');
+      });
+    }
+    if (liveDeleteBtn) {
+      liveDeleteBtn.addEventListener('click', async () => {
+        const val = liveSelect && liveSelect.value;
+        const base = window.__AGY_MEDIA_BASE__;
+        if (!val || !base) return;
+        try {
+          await fetch(`${base}/media/${encodeURIComponent(val)}`, { method: 'DELETE' });
+          if (getState().liveMediaFile === val) {
+            applyTheme({ liveMediaFile: '', liveMediaType: '' });
+          }
+          setLiveMsg(`Đã xóa ${val}.`);
+          refreshLiveMediaList();
+        } catch (_) {}
+      });
+    }
+    if (videoQualitySelect) {
+      videoQualitySelect.addEventListener('change', (e) => {
+        applyTheme({ videoQuality: e.target.value });
+        setLiveMsg(`Chất lượng video: ${VIDEO_QUALITY_OPTIONS[e.target.value] || e.target.value}`);
+      });
+    }
+    if (livePlayToggle) {
+      livePlayToggle.addEventListener('change', (e) => {
+        applyTheme({ liveMediaPlaying: e.target.checked });
+      });
+    }
+
     const exportBtn = container.querySelector('#agy-export-btn');
     const importToggle = container.querySelector('#agy-import-toggle');
     const importBox = container.querySelector('#agy-import-box');
@@ -2301,7 +2518,7 @@
             throw new Error('Config must be a JSON object');
           }
           const allowed = {};
-          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'customWp', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'wpRes', 'wpSharp', 'userChibi', 'workingChibi', 'chibiMode', 'userChibiSize', 'workChibiSize', 'wpBlink', 'showQuota5h', 'showQuotaWeek', 'showContextWindow'];
+          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'customWp', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'wpRes', 'wpSharp', 'userChibi', 'workingChibi', 'chibiMode', 'userChibiSize', 'workChibiSize', 'wpBlink', 'showQuota5h', 'showQuotaWeek', 'showContextWindow', 'liveMediaFile', 'liveMediaType', 'videoQuality', 'liveMediaPlaying'];
           keys.forEach((k) => {
             if (parsed[k] !== undefined) allowed[k] = parsed[k];
           });
@@ -2337,6 +2554,10 @@
       localStorage.removeItem(STORAGE_SHOW_QUOTA_5H);
       localStorage.removeItem(STORAGE_SHOW_QUOTA_WEEK);
       localStorage.removeItem(STORAGE_SHOW_CTX_WINDOW);
+      localStorage.removeItem(STORAGE_LIVE_MEDIA_FILE);
+      localStorage.removeItem(STORAGE_LIVE_MEDIA_TYPE);
+      localStorage.removeItem(STORAGE_VIDEO_QUALITY);
+      localStorage.removeItem(STORAGE_LIVE_PLAYING);
       applyTheme({
         themeName: DEFAULT_THEME_KEY,
         bubbleName: DEFAULT_THEME_KEY,
@@ -2359,7 +2580,11 @@
         wpBlink: true,
         showQuota5h: true,
         showQuotaWeek: true,
-        showContextWindow: true
+        showContextWindow: true,
+        liveMediaFile: '',
+        liveMediaType: '',
+        videoQuality: 'auto',
+        liveMediaPlaying: true
       });
       renderThemePanels(container);
     });
@@ -2507,7 +2732,7 @@
   function syncBlinkLayer(shell, shellRect) {
     const st = getState();
     const mainTheme = THEMES[st.themeName] || THEMES[DEFAULT_THEME_KEY] || {};
-    const bc = (st.wpEnabled && st.wpBlink && !st.customWp && mainTheme.blinkConfig) ? mainTheme.blinkConfig : null;
+    const bc = (st.wpEnabled && st.wpBlink && !st.customWp && !st.liveMediaFile && mainTheme.blinkConfig) ? mainTheme.blinkConfig : null;
     let root = document.getElementById('agy-wp-blink-root');
     if (!bc) {
       if (root) root.remove();
@@ -3080,11 +3305,167 @@
     syncComposerStatusBar();
   };
 
+  function destroyLiveMediaLayer() {
+    if (window.__AGY_LIVE_RAF__) {
+      cancelAnimationFrame(window.__AGY_LIVE_RAF__);
+      window.__AGY_LIVE_RAF__ = 0;
+    }
+    const existing = document.getElementById('agy-live-bg-root');
+    if (existing) {
+      const vid = existing.querySelector('video');
+      if (vid) {
+        try { vid.pause(); vid.removeAttribute('src'); vid.load(); } catch (_) {}
+      }
+      existing.remove();
+    }
+    window.__AGY_LIVE_MEDIA_KEY__ = '';
+  }
+
+  function resolveEffectiveVideoQuality(q) {
+    if (q && q !== 'auto') return q;
+    const maxDim = Math.max(window.screen.width || 1920, window.screen.height || 1080) * (window.devicePixelRatio || 1);
+    if (maxDim >= 2400) return 'ultra';
+    if (maxDim >= 1800) return 'high';
+    return 'balanced';
+  }
+
+  function updateLiveDimsBadge(text) {
+    window.__AGY_LIVE_MEDIA_META__ = text;
+    const badge = document.getElementById('agy-live-dims-badge');
+    if (badge && text) badge.textContent = text;
+  }
+
+  function syncLiveMediaLayer(stOverride) {
+    const st = stOverride || getState();
+    const shell = document.querySelector('.agy-shell');
+    const base = window.__AGY_MEDIA_BASE__;
+    if (!shell || !st.wpEnabled || !st.liveMediaFile || !base) {
+      destroyLiveMediaLayer();
+      updateLiveDimsBadge('Đang tắt');
+      return;
+    }
+
+    const mType = st.liveMediaType || (/\.(mp4|webm|mov|m4v)$/i.test(st.liveMediaFile) ? 'video' : 'image');
+    const effQuality = mType === 'video' ? resolveEffectiveVideoQuality(st.videoQuality) : 'image';
+    const mediaUrl = `${base}/media/${encodeURIComponent(st.liveMediaFile)}`;
+    const renderKey = `${mediaUrl}|${mType}|${effQuality}`;
+
+    let root = document.getElementById('agy-live-bg-root');
+    if (!root || root.parentElement !== shell || window.__AGY_LIVE_MEDIA_KEY__ !== renderKey) {
+      destroyLiveMediaLayer();
+      root = document.createElement('div');
+      root.id = 'agy-live-bg-root';
+      window.__AGY_LIVE_MEDIA_KEY__ = renderKey;
+
+      if (mType === 'video') {
+        const useCanvas = (effQuality === 'balanced' || effQuality === 'eco');
+        const vid = document.createElement('video');
+        vid.id = 'agy-live-bg-video';
+        vid.src = mediaUrl;
+        vid.loop = true;
+        vid.muted = true;
+        vid.playsInline = true;
+        vid.autoplay = st.liveMediaPlaying;
+        vid.preload = 'auto';
+        vid.crossOrigin = 'anonymous';
+        if (useCanvas) {
+          vid.style.cssText = 'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;';
+        }
+        root.appendChild(vid);
+
+        let canvas = null;
+        let ctx = null;
+        if (useCanvas) {
+          canvas = document.createElement('canvas');
+          canvas.id = 'agy-live-bg-canvas';
+          root.appendChild(canvas);
+          ctx = canvas.getContext('2d', { alpha: false });
+        }
+
+        const scrim = document.createElement('div');
+        scrim.id = 'agy-live-bg-scrim';
+        root.appendChild(scrim);
+        shell.prepend(root);
+
+        vid.addEventListener('loadeddata', () => {
+          const vw = vid.videoWidth || 1920;
+          const vh = vid.videoHeight || 1080;
+          const qLabel = effQuality === 'eco' ? '540p·24fps' : effQuality === 'balanced' ? '720p·30fps' : effQuality === 'high' ? '1080p·60fps' : 'Gốc·60fps';
+          updateLiveDimsBadge(`${vw} × ${vh} · ${qLabel}`);
+          // Bake 1 frame into pre-baked L-glass so sidebar/header glass matches the live video with zero live blur
+          try {
+            const snap = document.createElement('canvas');
+            const scale = Math.min(1, 960 / Math.max(vw, vh));
+            snap.width = Math.max(1, Math.round(vw * scale));
+            snap.height = Math.max(1, Math.round(vh * scale));
+            const sctx = snap.getContext('2d');
+            if (sctx) {
+              sctx.drawImage(vid, 0, 0, snap.width, snap.height);
+              const dataUrl = snap.toDataURL('image/jpeg', 0.8);
+              const curSt = getState();
+              const mt = THEMES[curSt.themeName] || THEMES[DEFAULT_THEME_KEY];
+              const ovRgb = mt.overlayRgb || '10, 7, 6';
+              const ovAlpha = mt.clearBackdrop
+                ? Math.min(0.92, Math.max(0.0, ((curSt.dimming - 10) / 82) * 0.85))
+                : Math.min(0.92, Math.max(0.12, (curSt.dimming / 100) * 0.78));
+              syncPrebakedGlass(dataUrl, ovRgb, ovAlpha, mt.sidebarBg || 'rgba(18, 12, 11, 0.72)', curSt.glassBlur + 'px');
+            }
+          } catch (_) {}
+
+          if (useCanvas && canvas && ctx) {
+            const targetH = effQuality === 'eco' ? 540 : 720;
+            const scale = Math.min(1, targetH / vh);
+            canvas.width = Math.max(1, Math.round(vw * scale));
+            canvas.height = Math.max(1, Math.round(vh * scale));
+            const minFrameMs = effQuality === 'eco' ? (1000 / 24) : (1000 / 30);
+            let lastDraw = 0;
+            const drawLoop = (now) => {
+              if (!document.getElementById('agy-live-bg-root')) return;
+              if (!document.hidden && !vid.paused && now - lastDraw >= minFrameMs) {
+                lastDraw = now;
+                try { ctx.drawImage(vid, 0, 0, canvas.width, canvas.height); } catch (_) {}
+              }
+              window.__AGY_LIVE_RAF__ = requestAnimationFrame(drawLoop);
+            };
+            window.__AGY_LIVE_RAF__ = requestAnimationFrame(drawLoop);
+          }
+        }, { once: true });
+
+        if (st.liveMediaPlaying && !document.hidden) {
+          vid.play().catch(() => {});
+        }
+      } else {
+        const img = document.createElement('img');
+        img.id = 'agy-live-bg-img';
+        img.src = mediaUrl;
+        img.alt = '';
+        img.onload = () => {
+          updateLiveDimsBadge(`${img.naturalWidth || 0} × ${img.naturalHeight || 0} · GIF/WebP`);
+        };
+        root.appendChild(img);
+        const scrim = document.createElement('div');
+        scrim.id = 'agy-live-bg-scrim';
+        root.appendChild(scrim);
+        shell.prepend(root);
+      }
+    } else {
+      const vid = root.querySelector('video');
+      if (vid) {
+        if (st.liveMediaPlaying && !document.hidden) {
+          if (vid.paused) vid.play().catch(() => {});
+        } else {
+          if (!vid.paused) vid.pause();
+        }
+      }
+    }
+  }
+
   function tick(forceShell = false) {
     injectMainSidebarButton();
     injectSettingsModalButton();
     hookSidebarScroll();
     hookShellMetrics(forceShell);
+    syncLiveMediaLayer();
     scanSettingsQuotaDom();
     requestTelemetryIfNeeded();
     syncComposerStatusBar();
@@ -3162,6 +3543,7 @@
     window.addEventListener('focus', () => syncTitleBarOverlay(), { signal: window.__AGY_SCROLL_AC__.signal });
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) syncTitleBarOverlay();
+      syncLiveMediaLayer();
     }, { signal: window.__AGY_SCROLL_AC__.signal });
     document.querySelectorAll('[data-agy-scroll-bound]').forEach(el => delete el.dataset.agyScrollBound);
     document.querySelectorAll('[data-agy-tbo-mounted]').forEach(el => delete el.dataset.agyTboMounted);
