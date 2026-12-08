@@ -43,7 +43,36 @@ Hỗ trợ cài bất kỳ video động (`.mp4`, `.webm`, `.mov`) hoặc ảnh 
   - `Gốc / 4K (60fps)`, `2K QHD 1440p (60fps)` & `Full HD 1080p (60fps)` — giải mã phần cứng GPU mượt mà, tự downscale khi video nguồn lớn hơn mức chọn.
   - `Cân bằng HD 720p (30fps)` & `Tiết kiệm 540p (24fps)` — giảm tải GPU & tiết kiệm pin cho laptop.
 - **Tự động tối ưu:** Tự tạm dừng khi ẩn/thu nhỏ cửa sổ (0% GPU nền), tự trích 1 khung hình làm kính mờ dựng trước (Zero Live Blur), giữ nguyên lỗ cắt Split Browser và thanh chỉnh độ tối `Dim`.
-- **Nguồn hình nền động gợi ý:** Bạn có thể tải miễn phí hàng nghìn video 4K / 1080p đẹp tại **[Motion Backgrounds (motionbgs.com)](https://motionbgs.com/)** rồi nạp trực tiếp vào Custom Theme Studio.
+- **Nguồn hình nền động gợi ý:** Bạn có thể tải miễn phí hàng nghìn video 4K / 1080p đẹp tại **[Motion Backgrounds (motionbgs.com)](https://motionbgs.com/)** rồi nạp trực tiếp vào Custom Theme Studio, hoặc tải nhanh bộ 17 video tuyển chọn bên dưới.
+
+#### Bộ sưu tập 17 hình nền động tải sẵn (Nguồn: [motionbgs.com](https://motionbgs.com/))
+
+Tất cả 17 video (4K & Full HD) được lưu tại **[GitHub Release `wallpapers-v1`](https://github.com/thinhtran-18/antigravity-theme-studio/releases/tag/wallpapers-v1)** để không làm nặng `git clone`. Tải về rồi kéo thả thẳng vào khung **+ Import Video / GIF**:
+
+<details>
+<summary>Mở danh sách 17 video tải trực tiếp (4K / 1080p)</summary>
+
+| Video | Độ phân giải | Dung lượng | Tải về |
+| --- | :---: | :---: | :---: |
+| `3d-digital-globe` | 4K (3840×2160) | 39.4 MB | [Tải MP4](https://github.com/thinhtran-18/antigravity-theme-studio/releases/download/wallpapers-v1/3d-digital-globe.3840x2160.mp4) |
+| `a-galaxy-within` | 4K (3840×2160) | 30.4 MB | [Tải MP4](https://github.com/thinhtran-18/antigravity-theme-studio/releases/download/wallpapers-v1/a-galaxy-within.3840x2160.mp4) |
+| `alphabet-code-rain` | 4K (3840×2160) | 24.3 MB | [Tải MP4](https://github.com/thinhtran-18/antigravity-theme-studio/releases/download/wallpapers-v1/alphabet-code-rain.3840x2160.mp4) |
+| `binary-code-wave` | 1080p (1920×1080) | 17.4 MB | [Tải MP4](https://github.com/thinhtran-18/antigravity-theme-studio/releases/download/wallpapers-v1/binary-code-wave.1920x1080.mp4) |
+| `binary-coding-programming` | 4K (3840×2160) | 12.9 MB | [Tải MP4](https://github.com/thinhtran-18/antigravity-theme-studio/releases/download/wallpapers-v1/binary-coding-programming.3840x2160.mp4) |
+| `circuit-board` | 4K (3840×2160) | 15.4 MB | [Tải MP4](https://github.com/thinhtran-18/antigravity-theme-studio/releases/download/wallpapers-v1/circuit-board.3840x2160.mp4) |
+| `cosmic-violet-nebula` | 4K (3840×2160) | 36.0 MB | [Tải MP4](https://github.com/thinhtran-18/antigravity-theme-studio/releases/download/wallpapers-v1/cosmic-violet-nebula.3840x2160.mp4) |
+| `earth-from-space` | 4K (3840×2160) | 53.8 MB | [Tải MP4](https://github.com/thinhtran-18/antigravity-theme-studio/releases/download/wallpapers-v1/earth-from-space.3840x2160.mp4) |
+| `evening-drive-and-windmills` | 4K (3840×2160) | 23.0 MB | [Tải MP4](https://github.com/thinhtran-18/antigravity-theme-studio/releases/download/wallpapers-v1/evening-drive-and-windmills.3840x2160.mp4) |
+| `firefly-among-the-stars` | 4K (3840×2160) | 23.1 MB | [Tải MP4](https://github.com/thinhtran-18/antigravity-theme-studio/releases/download/wallpapers-v1/firefly-among-the-stars.3840x2160.mp4) |
+| `galaxy-eyes` | 4K (3840×2160) | 22.9 MB | [Tải MP4](https://github.com/thinhtran-18/antigravity-theme-studio/releases/download/wallpapers-v1/galaxy-eyes.3840x2160.mp4) |
+| `golden-bitcoin` | 4K (3840×2160) | 16.5 MB | [Tải MP4](https://github.com/thinhtran-18/antigravity-theme-studio/releases/download/wallpapers-v1/golden-bitcoin.3840x2160.mp4) |
+| `hacker-code` | 4K (3840×2160) | 23.0 MB | [Tải MP4](https://github.com/thinhtran-18/antigravity-theme-studio/releases/download/wallpapers-v1/hacker-code.3840x2160.mp4) |
+| `hacker-workstation` | 1080p (1920×1080) | 3.1 MB | [Tải MP4](https://github.com/thinhtran-18/antigravity-theme-studio/releases/download/wallpapers-v1/hacker-workstation.1920x1080.mp4) |
+| `matrix-rain-codes` | 4K (3840×2160) | 50.6 MB | [Tải MP4](https://github.com/thinhtran-18/antigravity-theme-studio/releases/download/wallpapers-v1/matrix-rain-codes.3840x2160.mp4) |
+| `matrix-raining-particles` | 4K (3840×2160) | 8.5 MB | [Tải MP4](https://github.com/thinhtran-18/antigravity-theme-studio/releases/download/wallpapers-v1/matrix-raining-particles.3840x2160.mp4) |
+| `space-science-hud` | 1080p (1920×1080) | 22.1 MB | [Tải MP4](https://github.com/thinhtran-18/antigravity-theme-studio/releases/download/wallpapers-v1/space-science-hud.1920x1080.mp4) |
+
+</details>
 
 ### 3. Custom Theme Studio (Zero Live Blur — 120fps)
 - **Kiến trúc Zero Live Blur:** Sử dụng kính mờ dựng trước bằng offscreen canvas (`syncPrebakedGlass`) thay vì CSS `backdrop-filter: blur(...)`, giúp cuộn trang trong Electron mượt mà 60–120fps không tụt khung hình.
